@@ -85,6 +85,16 @@ jobs:
     - name: Accept Android SDK licenses
       run: yes | sdkmanager --licenses
 
+    - name: Verify Buildozer SDK platform
+      run: |
+        SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+        echo "ANDROIDSDK=$SDK_ROOT" >> "$GITHUB_ENV"
+        echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+        echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+        ls -la "$SDK_ROOT/platforms/android-33"
+        test -f "$SDK_ROOT/platforms/android-33/android.jar"
+        test -x "$SDK_ROOT/build-tools/33.0.2/aidl"
+
     # 9️⃣ Build debug APK (always creates build.log)
     - name: Build APK (debug)
       run: |
