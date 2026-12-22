@@ -6,8 +6,9 @@ from app.api.dependencies import require_roles, assert_branch_access
 from app.database import get_db
 from app.models.loan import Loan
 from app.models.member import Member
+from app.models.loan_installment import LoanInstallment
 from app.models.user import User
-from app.schemas.operations import LoanApply, LoanApproval, LoanReject, LoanDisbursement, LoanRepayment, LoanOut, TransactionOut
+from app.schemas.operations import LoanApply, LoanApproval, LoanReject, LoanDisbursement, LoanRepayment, LoanOut, TransactionOut, LoanScheduleOut
 from app.services.loans import apply_for_loan, approve_loan, reject_loan, disburse_loan, repay_loan
 
 router = APIRouter(prefix="/loans", tags=["loans"])
@@ -80,3 +81,15 @@ def repay(loan_id: str, payload: LoanRepayment, db: Session = Depends(get_db), a
         raise HTTPException(status_code=404, detail="Loan not found")
     assert_branch_access(actor, loan.branch_id)
     return repay_loan(db, actor, loan_id, payload.account_id, payload.amount_minor, payload.idempotency_key)
+
+
+@router.get("/{loan_id}/schedule", response_model=LoanScheduleOut)
+def get_schedule(loan_id: str, db: Session = Depends(get_db), actor: User = Depends(require_roles(*APPLICATION_STAFF, *TELLERS))):
+    loan = db.get(Loan, loan_id)
+    if not loan:
+        raise HTTPException(status_code=404, detail="Loan not found")
+    assert_branch_access(actor, loan.branch_id)
+    installments = db.scalars(select(LoanInstallment).where(LoanInstallment.loan_id == loan.id).order_by(LoanInstallment.installment_no)).all()
+    if not installments:
+        raise HTTPException(status_code=404, detail="Loan repayment schedule is not available until approval")
+    return {"loan_id": loan.id, "loan_no": loan.loan_no, "currency": "KES", "installments": installments}
