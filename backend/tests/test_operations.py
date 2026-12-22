@@ -24,6 +24,7 @@ def test_core_routes_are_registered():
         "/api/loans/{loan_id}/disburse", "/api/loans/{loan_id}/repay",
         "/api/branches", "/api/products", "/api/staff",
         "/api/accounting/chart", "/api/accounting/trial-balance", "/api/accounting/journals", "/api/accounting/reconciliation/member-balances",
+        "/api/payments/mpesa/stk-push", "/api/payments/mpesa/callback",
     ]
     for path in expected:
         assert path in paths
@@ -54,6 +55,7 @@ from app.models.chart_account import ChartAccount
 from app.models.journal import JournalLine
 from app.services.accounting import post_journal
 from app.core.security import encrypt_pii, decrypt_pii, hash_pii
+from app.services.mpesa import normalize_ke_phone
 
 
 def test_member_id_encryption_round_trip_and_hash():
@@ -95,3 +97,15 @@ def test_general_ledger_rejects_unbalanced_journal():
             ])
         assert error.value.status_code == 422
     engine.dispose()
+
+
+def test_mpesa_phone_normalization():
+    assert normalize_ke_phone("0712345678") == "254712345678"
+    assert normalize_ke_phone("+254712345678") == "254712345678"
+    assert normalize_ke_phone("712345678") == "254712345678"
+
+
+def test_mpesa_rejects_invalid_phone():
+    with pytest.raises(HTTPException) as error:
+        normalize_ke_phone("12345")
+    assert error.value.status_code == 422
