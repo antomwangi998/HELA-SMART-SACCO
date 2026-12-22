@@ -99,7 +99,7 @@ def member_statement(limit: int = Query(default=50, ge=1, le=200), offset: int =
             "description": tx.description or tx.transaction_type.replace("_", " ").title(),
             "account_no": account.account_no,
         })
-    return result
+    return {"transactions": result, "limit": limit, "offset": offset}
 
 
 @router.get("/loans")
@@ -108,7 +108,7 @@ def member_loans(db: Session = Depends(get_db), user: User = Depends(get_current
         raise HTTPException(status_code=403, detail="Member portal access only")
     member = _member_for_user(db, user)
     loans = db.scalars(select(Loan).where(Loan.member_id == member.id).order_by(Loan.created_at.desc())).all()
-    return [_loan_summary(db, loan) for loan in loans]
+    return {"loans": [_loan_summary(db, loan) for loan in loans]}
 
 
 @router.get("/investments")
