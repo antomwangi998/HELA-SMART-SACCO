@@ -111,8 +111,6 @@ def post_transfer(db, actor, source_id: str, destination_id: str, amount_minor: 
         raise HTTPException(status_code=409, detail="Both accounts must be active")
     if source.account_type != "savings" or destination.account_type != "savings":
         raise HTTPException(status_code=409, detail="Internal transfers are currently supported between savings accounts only")
-    if source.account_type == "fixed_deposit" and (not source.maturity_date or date.today() < source.maturity_date):
-        raise HTTPException(status_code=409, detail="Fixed deposit funds are locked until maturity")
     if source.currency != destination.currency:
         raise HTTPException(status_code=409, detail="Cross-currency transfers are not supported")
     if source.available_balance_minor < amount_minor:
