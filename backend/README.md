@@ -68,6 +68,20 @@ The API refuses to start in production if the JWT, encryption or PII hash secret
 
 Only super administrators and administrators can create branches and staff accounts. Branch-scoped roles must be assigned to a branch; their member, account, transaction and loan queries are restricted to that branch.
 
+### Member self-service portal
+
+- `POST /api/auth/register` — create a member login and pending-KYC member profile
+- `POST /api/auth/login` — sign in by username or Kenyan phone number
+- `GET /api/me` — member dashboard summary
+- `GET /api/me/statement` — member transaction statement
+- `GET /api/me/loans` — member loan portfolio and next installment
+- `GET /api/me/investments` — shares and fixed-deposit accounts
+- `POST /api/me/stk_deposit` — initiate an M-Pesa deposit from the member portal
+- `GET /api/me/mpesa/{payment_id}` — check a member-owned STK request
+- `POST /api/me/loan_apply` — submit a loan application
+
+Self-registration creates a pending-KYC profile only. Members cannot open accounts, deposit, or apply for loans until staff approve KYC and open the appropriate account. The Vercel portal reads its API origin from root `api-config.js`; set `window.HELA_API_BASE_URL` to the deployed Render API URL when that service is created.
+
 ### Members and accounts
 
 - `POST /api/members` — staff member onboarding; national ID is encrypted at rest and indexed through a keyed hash
@@ -106,7 +120,7 @@ Deposits, withdrawals, transfers, opening funding, loan disbursements and repaym
 
 All money amounts are integer minor units: KES 100.00 is `10000`. Financial writes require idempotency keys. Product interest rates are annual percentages; supported loan methods are flat and reducing-balance amortization. Approval generates a monthly installment schedule, and repayments allocate against the earliest unpaid installments with interest first. Loan approval and disbursement use maker-checker separation. KYC approval is currently an authorized staff decision; document capture and full verification remain to be implemented.
 
-Authentication uses PBKDF2-SHA256 password hashes and signed JWT access tokens. Five consecutive incorrect passwords trigger a 15-minute account lock. Public registration is disabled.
+Authentication uses PBKDF2-SHA256 password hashes and signed JWT access tokens. Five consecutive incorrect passwords trigger a 15-minute account lock. Public registration creates only a pending-KYC member profile; financial operations remain blocked until staff approval.
 
 ## Important implementation boundaries
 
