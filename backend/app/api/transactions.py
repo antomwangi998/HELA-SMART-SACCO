@@ -42,6 +42,10 @@ def transfer(source_account_id: str, payload: TransferCommand, db: Session = Dep
     if not source:
         raise HTTPException(status_code=404, detail="Source account not found")
     _check_branch(actor, source)
+    destination = db.get(Account, payload.destination_account_id)
+    if not destination:
+        raise HTTPException(status_code=404, detail="Destination account not found")
+    _check_branch(actor, destination)
     return post_transfer(db, actor, source_account_id, payload.destination_account_id, payload.amount_minor, payload.description, payload.idempotency_key)
 
 
