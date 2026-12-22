@@ -73,3 +73,43 @@ class TransactionOut(BaseModel):
     reference_number: str | None
     channel: str
     posted_date: datetime
+
+
+class LoanApply(BaseModel):
+    member_id: str
+    product_id: str
+    requested_amount_minor: int = Field(gt=0, le=100_000_000_00)
+    term_months: int = Field(ge=1, le=120)
+    purpose: str = Field(min_length=5, max_length=240)
+
+class LoanApproval(BaseModel):
+    approved_amount_minor: int = Field(gt=0, le=100_000_000_00)
+
+class LoanReject(BaseModel):
+    reason: str = Field(min_length=5, max_length=240)
+
+class LoanDisbursement(BaseModel):
+    account_id: str
+
+class LoanRepayment(BaseModel):
+    account_id: str
+    amount_minor: int = Field(gt=0, le=100_000_000_00)
+    idempotency_key: str = Field(min_length=8, max_length=90)
+
+class LoanOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    loan_no: str
+    member_id: str
+    product_id: str | None
+    principal_amount_minor: int
+    approved_amount_minor: int | None
+    disbursed_amount_minor: int | None
+    interest_rate: float
+    interest_method: str
+    term_months: int
+    status: str
+    outstanding_principal_minor: int
+    outstanding_interest_minor: int
+    total_repaid_minor: int
+    created_at: datetime
