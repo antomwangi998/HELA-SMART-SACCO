@@ -44,6 +44,29 @@ The API refuses to start in production if the development JWT secret is still be
 
 ## Initial endpoints
 
+### Member operations
+
+- `POST /api/members` — staff member onboarding; national ID is encrypted at rest and indexed through a keyed hash
+- `GET /api/members` and `GET /api/members/{member_id}` — member search and detail
+- `POST /api/members/{member_id}/kyc/approve` and `/kyc/reject` — reviewer KYC decision
+- `POST /api/accounts` — open a savings, shares or fixed-deposit account after KYC approval
+- `GET /api/accounts/{account_id}` and `/member/{member_id}` — account inquiry
+
+### Financial operations
+
+- `POST /api/transactions/deposit/{account_id}` — post deposit
+- `POST /api/transactions/withdraw/{account_id}` — post withdrawal with available-balance check
+- `POST /api/transactions/transfer/{source_account_id}` — internal same-currency transfer
+- `GET /api/transactions/account/{account_id}` — transaction history
+- `POST /api/loans/applications` — submit a loan application against an active loan product
+- `POST /api/loans/{loan_id}/approve` or `/reject` — loan decision
+- `POST /api/loans/{loan_id}/disburse` — credit the member's deposit account
+- `POST /api/loans/{loan_id}/repay` — collect repayment, applying interest first and then principal
+
+All money amounts are sent as integer minor units: KES 100.00 is `10000`. Each financial write requires an idempotency key to protect against duplicate submissions. Product interest rates are annual percentages; the first supported methods are flat and reducing-balance amortization. KYC approval is currently an authorized staff decision; document capture and a full verification workflow remain to be added.
+
+## Initial endpoints
+
 - GET / — API service information
 - GET /api/health — application health
 - GET /api/health/database — database connectivity check
