@@ -11,6 +11,7 @@ class Transaction(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     transaction_ref: Mapped[str] = mapped_column(String(60), unique=True, index=True, nullable=False)
     account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"), index=True)
+    journal_entry_id: Mapped[str | None] = mapped_column(ForeignKey("journal_entries.id"), index=True)
     transaction_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), default="KES", nullable=False)
