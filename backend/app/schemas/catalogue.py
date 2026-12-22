@@ -53,3 +53,13 @@ class ProductOut(BaseModel):
     max_term_months: int
     is_active: bool
     created_at: datetime
+
+
+class StaffCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+    full_name: str = Field(min_length=2, max_length=160)
+    password: str = Field(min_length=12, max_length=128)
+    role: str = Field(min_length=3, max_length=40)
+    email: str | None = Field(default=None, max_length=254)
+    phone: str | None = Field(default=None, max_length=30)
+    branch_id: str | None = None
