@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import require_roles, assert_branch_access
 from app.core.security import encrypt_pii, hash_pii
 from app.core.phone import normalize_ke_phone
+from app.core.security import hash_password
+from app.schemas.operations import MemberPortalAccessCreate
 from app.database import get_db
 from app.models.branch import Branch
 from app.models.member import Member
@@ -110,3 +112,29 @@ def reject_member_kyc(member_id: str, reason: str = Query(min_length=5, max_leng
     db.commit()
     db.refresh(member)
     return member
+
+
+@router.post("/{member_id}/portal-access", status_code=201)
+def create_member_portal_access(member_id: str, payload: MemberPortalAccessCreate, db: Session = Depends(get_db), actor: User = Depends(require_roles("super_admin", "admin", "manager", "branch_manager", "field_officer"))):
+    member = db.get(Member, member_id)
+    if not member or member.deleted_at:
+        raise HTTPException(status_code=404, detail="Member not found")
+    assert_branch_access(actor, member.branch_id)
+    if member.user_id:
+        raise HTTPException(status_code=409, detail="This member already has portal access")
+    if not member.phone:
+        raise HTTPException(status_code=409, detail="Add a member phone number before creating portal access")
+    phone = normalize_ke_phone(member.phone)
+    if db.scalar(select(User).where(User.phone == phone)):
+        raise HTTPException(status_code=409, detail="This phone number is already linked to another login")
+    email = member.email.lower().strip() if member.email else None
+    if email and db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(status_code=409, detail="This email address is already linked to another login")
+    user = User(username=phone, full_name=f"{member.first_name} {member.last_name}".strip(), password_hash=hash_password(payload.temporary_password), role="member", email=email, phone=phone, is_active=True, must_change_password=True)
+    db.add(user)
+    db.flush()
+    member.user_id = user.id
+    member.phone = phone
+    record_audit(db, actor.id, "member.portal_access_created", "member", member.id, {"user_id": user.id})
+    db.commit()
+    return {"member_id": member.id, "user_id": user.id, "username": phone, "must_change_password": True, "message": "Portal access created. Give the temporary password to the member through a secure channel and ask them to change it immediately."}
