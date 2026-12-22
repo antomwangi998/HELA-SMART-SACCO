@@ -11,6 +11,9 @@ class Settings:
         if self.environment == "production" and self.jwt_secret == "local-development-secret-change-before-deploy":
             raise RuntimeError("Set a unique JWT_SECRET environment variable in production.")
         self.data_encryption_key = os.getenv("DATA_ENCRYPTION_KEY", "oZNwNvf_7Mu-EavnyLTzDhRRilddzp72snkvGUva4Kg=")
+        self.pii_hash_secret = os.getenv("PII_HASH_SECRET", self.jwt_secret)
+        if self.environment == "production" and "PII_HASH_SECRET" not in os.environ:
+            raise RuntimeError("Set a unique PII_HASH_SECRET environment variable in production.")
         if self.environment == "production" and "DATA_ENCRYPTION_KEY" not in os.environ:
             raise RuntimeError("Set a unique DATA_ENCRYPTION_KEY Fernet key in production.")
         self.access_token_minutes = int(os.getenv("ACCESS_TOKEN_MINUTES", "30"))
