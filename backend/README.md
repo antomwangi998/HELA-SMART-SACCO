@@ -76,6 +76,14 @@ Only super administrators and administrators can create branches and staff accou
 - `POST /api/accounts` — open a savings, shares or fixed-deposit account after KYC approval
 - `GET /api/accounts/{account_id}` and `/member/{member_id}` — account inquiry
 
+### M-Pesa payments
+
+- `POST /api/payments/mpesa/stk-push` — initiate an STK prompt for a member savings account
+- `POST /api/payments/mpesa/callback` — receive Safaricom callback and verify the checkout with STK Query before crediting the account
+- `GET /api/payments/mpesa/{payment_id}` — inspect payment status
+
+Configure `MPESA_ENV`, `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_CALLBACK_URL` and `MPESA_TRANSACTION_TYPE` in the backend environment. Keep credentials in Render environment variables, never in Git. Start with Safaricom sandbox credentials. The callback must be reachable over HTTPS. Payments remain pending until Safaricom status verification succeeds; confirmed deposits post against the Bank and M-Pesa Clearing GL account.
+
 ### General ledger and financial operations
 
 - `GET /api/accounting/chart` — chart of accounts
@@ -103,5 +111,5 @@ Authentication uses PBKDF2-SHA256 password hashes and signed JWT access tokens. 
 - PostgreSQL is intended for production; SQLite is for local development.
 - The existing Kivy `database.py` is untouched and continues to serve the mobile application's local/offline data layer.
 - Database tables are not created automatically at API startup. The trusted administrator bootstrap creates the initial tables, including audit logs. Alembic migrations must be introduced and reviewed before production schema evolution.
-- The initial double-entry ledger is in place. Formal accounting policy review, month-end/year-end closing, bank and M-Pesa settlement reconciliation, transaction reversals, maker-checker cash controls, document-based KYC and member self-service onboarding are still required before real-money production use.
+- The initial double-entry ledger and verified M-Pesa STK collection flow are in place. Formal accounting policy review, month-end/year-end closing, settlement reconciliation, transaction reversals, maker-checker cash controls, document-based KYC and member self-service onboarding are still required before real-money production use.
 - The public marketing website remains in `public-site/` and is not part of this API service.
