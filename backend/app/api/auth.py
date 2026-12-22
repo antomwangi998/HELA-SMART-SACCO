@@ -26,8 +26,12 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     if not user or not user.is_active:
         raise generic_error
-    if user.locked_until and user.locked_until > now:
-        raise HTTPException(status_code=423, detail="Account temporarily locked. Try again later.")
+    if user.locked_until:
+        lock_time = user.locked_until
+        if lock_time.tzinfo is None:
+            lock_time = lock_time.replace(tzinfo=timezone.utc)
+        if lock_time > now:
+            raise HTTPException(status_code=423, detail="Account temporarily locked. Try again later.")
     if not verify_password(payload.password, user.password_hash):
         user.failed_attempts += 1
         if user.failed_attempts >= 5:
