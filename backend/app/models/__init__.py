@@ -10,5 +10,7 @@ from app.models.audit_log import AuditLog
 from app.models.chart_account import ChartAccount
 from app.models.journal import JournalEntry, JournalLine
 from app.models.mpesa_payment import MpesaPayment
+from app.models.loan_installment import LoanInstallment
+from app.models.loan_repayment_allocation import LoanRepaymentAllocation
 
-__all__ = ["User", "Branch", "Member", "Product", "Account", "Loan", "Transaction", "AuditLog", "ChartAccount", "JournalEntry", "JournalLine", "MpesaPayment"]
+__all__ = ["User", "Branch", "Member", "Product", "Account", "Loan", "Transaction", "AuditLog", "ChartAccount", "JournalEntry", "JournalLine", "MpesaPayment", "LoanInstallment", "LoanRepaymentAllocation"]
