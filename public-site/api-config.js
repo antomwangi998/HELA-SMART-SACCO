@@ -1,2 +1,2 @@
-/* Set the deployed HELA FastAPI URL here after the Render API is live. */
-window.HELA_API_BASE_URL = window.HELA_API_BASE_URL || "";
+/* HELA FastAPI backend hosted on Render. */
+window.HELA_API_BASE_URL = "https://hela-smart-sacco-je0d.onrender.com";
