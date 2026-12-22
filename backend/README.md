@@ -57,5 +57,5 @@ Authentication currently uses PBKDF2-SHA256 password hashes and signed JWT acces
 - The backend is the central API for web and Android clients.
 - PostgreSQL is the intended production database; SQLite is for local development only.
 - The existing Kivy database.py remains untouched and continues to serve the mobile application's current offline/local data layer.
-- Database tables are not created automatically at API startup. The initial administrator bootstrap creates the first user table; schema migrations will be introduced as domain models grow.
+- Database tables are not created automatically at API startup. The trusted first-administrator bootstrap creates the initial core tables (users, branches, members, products, accounts, loans, and transactions); schema migrations will be introduced before production schema changes.
 - The public marketing website remains in public-site/ and is not part of this API service.
