@@ -19,6 +19,7 @@ class Account(Base):
     available_balance_minor: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     blocked_amount_minor: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     opening_date: Mapped[date] = mapped_column(Date, default=date.today, nullable=False)
+    maturity_date: Mapped[date | None] = mapped_column(Date)
     mobile_banking_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
