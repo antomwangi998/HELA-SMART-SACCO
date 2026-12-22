@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.api.dependencies import require_roles
+from app.api.dependencies import require_roles, assert_branch_access
 from app.database import get_db
 from app.models.account import Account
 from app.models.transaction import Transaction
@@ -15,8 +15,7 @@ TELLERS = ("super_admin", "admin", "manager", "branch_manager", "senior_teller",
 
 
 def _check_branch(actor: User, account: Account):
-    # Branch-level user assignment is introduced with staff administration.
-    return None
+    assert_branch_access(actor, account.branch_id)
 
 
 @router.post("/deposit/{account_id}", response_model=TransactionOut, status_code=201)
@@ -48,7 +47,9 @@ def transfer(source_account_id: str, payload: TransferCommand, db: Session = Dep
 
 @router.get("/account/{account_id}", response_model=list[TransactionOut])
 def account_history(account_id: str, limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0), db: Session = Depends(get_db), actor: User = Depends(require_roles(*TELLERS))):
-    if not db.get(Account, account_id):
+    account = db.get(Account, account_id)
+    if not account:
         raise HTTPException(status_code=404, detail="Account not found")
+    _check_branch(actor, account)
     stmt = select(Transaction).where(Transaction.account_id == account_id).order_by(Transaction.posted_date.desc()).offset(offset).limit(limit)
     return db.scalars(stmt).all()
