@@ -19,7 +19,7 @@ def test_core_routes_are_registered():
         "/api/auth/login", "/api/auth/me",
         "/api/members", "/api/members/{member_id}/kyc/approve",
         "/api/accounts", "/api/transactions/deposit/{account_id}",
-        "/api/transactions/withdraw/{account_id}", "/api/transactions/transfer/{source_account_id}",
+        "/api/transactions/withdraw/{account_id}", "/api/transactions/transfer/{source_account_id}", "/api/transactions/{transaction_id}/reverse",
         "/api/loans/applications", "/api/loans/{loan_id}/approve",
         "/api/loans/{loan_id}/disburse", "/api/loans/{loan_id}/repay",
         "/api/branches", "/api/products", "/api/staff",
