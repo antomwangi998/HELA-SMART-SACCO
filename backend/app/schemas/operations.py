@@ -144,3 +144,20 @@ class MpesaPaymentOut(BaseModel):
 
 class ReversalCommand(BaseModel):
     reason: str = Field(min_length=8, max_length=240)
+
+
+class LoanInstallmentOut(BaseModel):
+    id: str
+    installment_no: int
+    due_date: date
+    principal_due_minor: int
+    interest_due_minor: int
+    principal_paid_minor: int
+    interest_paid_minor: int
+    status: str
+
+class LoanScheduleOut(BaseModel):
+    loan_id: str
+    loan_no: str
+    currency: str = "KES"
+    installments: list[LoanInstallmentOut]
