@@ -41,8 +41,9 @@ def post_deposit(db, actor, account_id: str, amount_minor: int, description: str
     db.add(tx)
     db.flush()
     control_code = "2100" if account.account_type == "shares" else "2000"
+    cash_account_code = "1010" if channel == "mpesa" else "1000"
     entry = post_journal(db, actor, "transaction", tx.id, f"Deposit to {account.account_no}", [
-        {"code": "1000", "debit_minor": amount_minor, "branch_id": account.branch_id, "memo": "Cash received"},
+        {"code": cash_account_code, "debit_minor": amount_minor, "branch_id": account.branch_id, "memo": "Cash received"},
         {"code": control_code, "credit_minor": amount_minor, "branch_id": account.branch_id, "member_account_id": account.id, "member_id": account.member_id, "memo": "Member funds"},
     ])
     tx.journal_entry_id = entry.id
