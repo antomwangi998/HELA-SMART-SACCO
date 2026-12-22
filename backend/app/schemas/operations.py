@@ -116,3 +116,23 @@ class LoanOut(BaseModel):
     outstanding_interest_minor: int
     total_repaid_minor: int
     created_at: datetime
+
+
+class MpesaStkRequest(BaseModel):
+    account_id: str
+    phone_number: str = Field(min_length=9, max_length=16)
+    amount_minor: int = Field(gt=0, le=100_000_000_00)
+    idempotency_key: str = Field(min_length=8, max_length=90)
+
+class MpesaPaymentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    account_id: str
+    amount_minor: int
+    phone_number: str
+    checkout_request_id: str | None
+    mpesa_receipt: str | None
+    status: str
+    result_description: str | None
+    created_at: datetime
+    updated_at: datetime
