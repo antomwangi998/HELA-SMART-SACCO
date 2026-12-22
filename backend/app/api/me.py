@@ -133,6 +133,20 @@ def member_investments(db: Session = Depends(get_db), user: User = Depends(get_c
     return {"investments": result}
 
 
+@router.get("/loan-products")
+def member_loan_products(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    if user.role != "member":
+        raise HTTPException(status_code=403, detail="Member portal access only")
+    products = db.scalars(select(Product).where(Product.product_type == "loan", Product.is_active.is_(True)).order_by(Product.product_name)).all()
+    return {"products": [{
+        "id": product.id, "code": product.product_code, "name": product.product_name,
+        "interest_rate": product.interest_rate, "interest_method": product.interest_method,
+        "min_amount": product.min_loan_amount_minor / 100,
+        "max_amount": product.max_loan_amount_minor / 100,
+        "max_term_months": product.max_term_months,
+    } for product in products]}
+
+
 @router.post("/stk_deposit", status_code=202)
 def member_stk_deposit(payload: PortalStkDeposit, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if user.role != "member":
@@ -179,18 +193,4 @@ def member_loan_application(payload: PortalLoanApply, db: Session = Depends(get_
         product = products[0]
     amount_minor = int((payload.amount * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     loan = apply_for_loan(db, user, member.id, product.id, amount_minor, payload.term_months, payload.purpose)
-    return {"loan_id": loan.id, "loan_no": loan.loan_no, "status": loan.status, "message": "Loan application submitted for staff review"}@router.get("/loan-products")
-def member_loan_products(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    if user.role != "member":
-        raise HTTPException(status_code=403, detail="Member portal access only")
-    products = db.scalars(select(Product).where(Product.product_type == "loan", Product.is_active.is_(True)).order_by(Product.product_name)).all()
-    return {"products": [{
-        "id": product.id, "code": product.product_code, "name": product.product_name,
-        "interest_rate": product.interest_rate, "interest_method": product.interest_method,
-        "min_amount": product.min_loan_amount_minor / 100,
-        "max_amount": product.max_loan_amount_minor / 100,
-        "max_term_months": product.max_term_months,
-    } for product in products]}
-
-
-
+    return {"loan_id": loan.id, "loan_no": loan.loan_no, "status": loan.status, "message": "Loan application submitted for staff review"}
