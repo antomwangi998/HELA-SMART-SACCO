@@ -7,5 +7,7 @@ from app.models.account import Account
 from app.models.loan import Loan
 from app.models.transaction import Transaction
 from app.models.audit_log import AuditLog
+from app.models.chart_account import ChartAccount
+from app.models.journal import JournalEntry, JournalLine
 
-__all__ = ["User", "Branch", "Member", "Product", "Account", "Loan", "Transaction", "AuditLog"]
+__all__ = ["User", "Branch", "Member", "Product", "Account", "Loan", "Transaction", "AuditLog", "ChartAccount", "JournalEntry", "JournalLine"]
