@@ -106,7 +106,7 @@ def disburse_loan(db, actor, loan_id: str, account_id: str):
     loan = db.scalar(select(Loan).where(Loan.id == loan_id).with_for_update())
     if not loan:
         raise HTTPException(status_code=404, detail="Loan not found")
-    key = f"loan-disburse:{loan.id}"
+    key = f"loan-disburse:{loan.id}:{loan.disbursement_attempt}"
     existing = db.scalar(select(Transaction).where(Transaction.idempotency_key == key))
     if existing:
         if existing.account_id != account_id or existing.amount_minor != loan.approved_amount_minor:
