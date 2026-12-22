@@ -7,6 +7,8 @@ from app.models.account import Account
 from app.models.chart_account import ChartAccount
 from app.models.journal import JournalLine
 from app.models.loan import Loan
+from app.models.loan_installment import LoanInstallment
+from app.models.loan_repayment_allocation import LoanRepaymentAllocation
 from app.models.transaction import Transaction
 from app.services.accounting import post_journal
 from app.services.audit import record_audit
@@ -89,10 +91,21 @@ def reverse_transaction(db, actor, transaction_id: str, reason: str) -> Transact
         loan = db.scalar(select(Loan).where(Loan.id == original.loan_id).with_for_update()) if original.loan_id else None
         if not loan or not account:
             raise HTTPException(status_code=409, detail="Loan or repayment account is unavailable")
-        principal_reversed = sum(line.credit_minor for line, coa in line_rows if coa.code == "1100")
-        interest_reversed = sum(line.credit_minor for line, coa in line_rows if coa.code == "4000")
+        allocations = db.scalars(select(LoanRepaymentAllocation).where(LoanRepaymentAllocation.transaction_id == original.id, LoanRepaymentAllocation.is_reversed.is_(False)).with_for_update()).all()
+        if not allocations:
+            raise HTTPException(status_code=409, detail="Repayment allocation records are missing")
+        principal_reversed = sum(row.principal_paid_minor for row in allocations)
+        interest_reversed = sum(row.interest_paid_minor for row in allocations)
         if principal_reversed + interest_reversed != original.amount_minor:
-            raise HTTPException(status_code=409, detail="Repayment journal does not reconcile to its transaction amount")
+            raise HTTPException(status_code=409, detail="Repayment allocations do not reconcile to the transaction amount")
+        for allocation in allocations:
+            installment = db.scalar(select(LoanInstallment).where(LoanInstallment.id == allocation.installment_id).with_for_update())
+            if not installment or installment.principal_paid_minor < allocation.principal_paid_minor or installment.interest_paid_minor < allocation.interest_paid_minor:
+                raise HTTPException(status_code=409, detail="Loan installment allocation is inconsistent")
+            installment.principal_paid_minor -= allocation.principal_paid_minor
+            installment.interest_paid_minor -= allocation.interest_paid_minor
+            installment.status = "pending" if installment.principal_paid_minor == 0 and installment.interest_paid_minor == 0 else "partial"
+            allocation.is_reversed = True
         account.balance_minor += original.amount_minor
         account.available_balance_minor += original.amount_minor
         loan.outstanding_principal_minor += principal_reversed
@@ -101,7 +114,8 @@ def reverse_transaction(db, actor, transaction_id: str, reason: str) -> Transact
         if loan.total_repaid_minor < 0:
             raise HTTPException(status_code=409, detail="Loan repayment totals are inconsistent")
         loan.status = "active"
-        loan.next_payment_date = datetime.utcnow().date() + timedelta(days=30)
+        next_installment = db.scalar(select(LoanInstallment).where(LoanInstallment.loan_id == loan.id, LoanInstallment.status != "paid").order_by(LoanInstallment.installment_no))
+        loan.next_payment_date = next_installment.due_date if next_installment else None
     else:
         raise HTTPException(status_code=409, detail=f"Reversal is not supported for transaction type: {original.transaction_type}")
 
