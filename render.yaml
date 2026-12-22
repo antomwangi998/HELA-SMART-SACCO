@@ -20,6 +20,8 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         sync: false
+      - key: HELA_SETUP_TOKEN
+        sync: false
       - key: ACCESS_TOKEN_MINUTES
         value: "30"
       - key: MPESA_ENV
