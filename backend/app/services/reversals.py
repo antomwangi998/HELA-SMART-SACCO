@@ -84,6 +84,7 @@ def reverse_transaction(db, actor, transaction_id: str, reason: str) -> Transact
         loan.disbursed_amount_minor = None
         loan.disbursed_at = None
         loan.disbursement_account_id = None
+        loan.disbursement_attempt += 1
     elif original.transaction_type == "loan_repayment":
         loan = db.scalar(select(Loan).where(Loan.id == original.loan_id).with_for_update()) if original.loan_id else None
         if not loan or not account:
