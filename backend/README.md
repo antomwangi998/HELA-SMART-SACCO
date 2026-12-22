@@ -20,8 +20,9 @@ The API runs at `http://127.0.0.1:8000`; interactive docs are at `/docs`. Withou
 After installing dependencies and setting the intended `DATABASE_URL`, run from `backend/`:
 
     python scripts/create_admin.py
+    python scripts/seed_chart_of_accounts.py
 
-The script prompts for a username, full name and password of at least 12 characters. It creates only the first super administrator and refuses to create another if one already exists. Never expose this script as a public endpoint.
+The first script prompts for a username, full name and password of at least 12 characters. It creates only the first super administrator and refuses to create another if one already exists. The second script idempotently installs the default chart of accounts required before posting any financial transactions. Never expose either script as a public endpoint.
 
 ## Render deployment
 
@@ -75,7 +76,13 @@ Only super administrators and administrators can create branches and staff accou
 - `POST /api/accounts` — open a savings, shares or fixed-deposit account after KYC approval
 - `GET /api/accounts/{account_id}` and `/member/{member_id}` — account inquiry
 
-### Financial operations
+### General ledger and financial operations
+
+- `GET /api/accounting/chart` — chart of accounts
+- `GET /api/accounting/trial-balance` — debit/credit totals and account balances
+- `GET /api/accounting/journals` and `/journals/{entry_id}` — posted journal entries and their lines
+
+Deposits, withdrawals, transfers, opening funding, loan disbursements and repayments now create balanced double-entry journal records in the same database transaction as the member balance update. If required chart accounts are missing or the journal is unbalanced, the financial operation is rolled back.
 
 - `POST /api/transactions/deposit/{account_id}` — deposit
 - `POST /api/transactions/withdraw/{account_id}` — withdrawal with available-balance check
@@ -95,5 +102,5 @@ Authentication uses PBKDF2-SHA256 password hashes and signed JWT access tokens. 
 - PostgreSQL is intended for production; SQLite is for local development.
 - The existing Kivy `database.py` is untouched and continues to serve the mobile application's local/offline data layer.
 - Database tables are not created automatically at API startup. The trusted administrator bootstrap creates the initial tables, including audit logs. Alembic migrations must be introduced and reviewed before production schema evolution.
-- The current transaction layer updates member account balances and records an audit trail. A full double-entry general ledger, reconciliation, M-Pesa settlement integration, document-based KYC and member self-service onboarding are still required before real-money production use.
+- The initial double-entry ledger is in place. Formal accounting policy review, month-end/year-end closing, bank and M-Pesa settlement reconciliation, transaction reversals, maker-checker cash controls, document-based KYC and member self-service onboarding are still required before real-money production use.
 - The public marketing website remains in `public-site/` and is not part of this API service.
