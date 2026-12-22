@@ -18,6 +18,7 @@ class UserResponse(BaseModel):
     email: str | None = None
     phone: str | None = None
     is_active: bool
+    branch_id: str | None = None
 
 
 class TokenResponse(BaseModel):
