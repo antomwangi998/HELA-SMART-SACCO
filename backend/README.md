@@ -100,10 +100,11 @@ Deposits, withdrawals, transfers, opening funding, loan disbursements and repaym
 - `GET /api/transactions/account/{account_id}` — transaction history
 - `POST /api/loans/applications` — submit an application against an active loan product
 - `POST /api/loans/{loan_id}/approve` or `/reject` — loan decision
+- `GET /api/loans/{loan_id}/schedule` — scheduled principal/interest installments and payment progress
 - `POST /api/loans/{loan_id}/disburse` — credit the member's deposit account
 - `POST /api/loans/{loan_id}/repay` — collect repayment, applying interest first and then principal
 
-All money amounts are integer minor units: KES 100.00 is `10000`. Financial writes require idempotency keys. Product interest rates are annual percentages; supported loan methods are flat and reducing-balance amortization. Loan approval and disbursement use maker-checker separation. KYC approval is currently an authorized staff decision; document capture and full verification remain to be implemented.
+All money amounts are integer minor units: KES 100.00 is `10000`. Financial writes require idempotency keys. Product interest rates are annual percentages; supported loan methods are flat and reducing-balance amortization. Approval generates a monthly installment schedule, and repayments allocate against the earliest unpaid installments with interest first. Loan approval and disbursement use maker-checker separation. KYC approval is currently an authorized staff decision; document capture and full verification remain to be implemented.
 
 Authentication uses PBKDF2-SHA256 password hashes and signed JWT access tokens. Five consecutive incorrect passwords trigger a 15-minute account lock. Public registration is disabled.
 
