@@ -136,3 +136,7 @@ class MpesaPaymentOut(BaseModel):
     result_description: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class ReversalCommand(BaseModel):
+    reason: str = Field(min_length=8, max_length=240)
