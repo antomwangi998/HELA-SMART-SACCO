@@ -21,6 +21,7 @@ def test_core_routes_are_registered():
         "/api/transactions/withdraw/{account_id}", "/api/transactions/transfer/{source_account_id}",
         "/api/loans/applications", "/api/loans/{loan_id}/approve",
         "/api/loans/{loan_id}/disburse", "/api/loans/{loan_id}/repay",
+        "/api/branches", "/api/products", "/api/staff",
     ]
     for path in expected:
         assert path in paths
