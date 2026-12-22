@@ -7,25 +7,12 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
+from app.core.phone import normalize_ke_phone
 from app.models.account import Account
 from app.models.mpesa_payment import MpesaPayment
 from app.models.user import User
 from app.services.audit import record_audit
 from app.services.ledger import post_deposit
-
-
-def normalize_ke_phone(value: str) -> str:
-    digits = "".join(ch for ch in value.strip() if ch.isdigit())
-    if digits.startswith("0") and len(digits) == 10:
-        digits = "254" + digits[1:]
-    elif digits.startswith("7") or digits.startswith("1"):
-        if len(digits) == 9:
-            digits = "254" + digits
-    if len(digits) != 12 or not digits.startswith("254"):
-        raise HTTPException(status_code=422, detail="Enter a valid Kenyan mobile number, e.g. 0712345678")
-    if digits[3] not in ("7", "1"):
-        raise HTTPException(status_code=422, detail="M-Pesa phone number must be a Kenyan Safaricom mobile line")
-    return digits
 
 
 def _configuration() -> tuple[str, str, str, str, str]:
