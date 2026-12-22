@@ -62,6 +62,9 @@ def initiate_stk(db, actor: User, account: Account, phone: str, amount_minor: in
     if account.status != "active" or account.account_type != "savings" or account.currency != "KES":
         raise HTTPException(status_code=409, detail="M-Pesa deposits require an active KES savings account")
     phone = normalize_ke_phone(phone)
+    base, key, secret, shortcode, passkey = _configuration()
+    with httpx.Client(timeout=25.0) as auth_client:
+        token = _access_token(auth_client, base, key, secret)
     existing = db.scalar(select(MpesaPayment).where(MpesaPayment.idempotency_key == idempotency_key))
     if existing:
         if existing.account_id != account.id or existing.amount_minor != amount_minor or existing.phone_number != phone:
@@ -78,11 +81,8 @@ def initiate_stk(db, actor: User, account: Account, phone: str, amount_minor: in
             return duplicate
         raise
     db.refresh(payment)
-    base, key, secret, shortcode, passkey = _configuration()
     timestamp, password = _timestamp_and_password(shortcode, passkey)
-    with httpx.Client(timeout=25.0) as client:
-        token = _access_token(client, base, key, secret)
-        body = {
+    body = {
             "BusinessShortCode": shortcode,
             "Password": password,
             "Timestamp": timestamp,
@@ -95,15 +95,16 @@ def initiate_stk(db, actor: User, account: Account, phone: str, amount_minor: in
             "AccountReference": account.account_no,
             "TransactionDesc": "HELA SACCO deposit",
         }
-        try:
+    try:
+        with httpx.Client(timeout=25.0) as client:
             response = client.post(f"{base}/mpesa/stkpush/v1/processrequest", json=body, headers={"Authorization": f"Bearer {token}"})
             response.raise_for_status()
             result = response.json()
-        except (httpx.HTTPError, ValueError) as exc:
-            payment.status = "failed"
-            payment.result_description = "Unable to submit STK request to Safaricom"
-            db.commit()
-            raise HTTPException(status_code=502, detail=payment.result_description) from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        payment.status = "failed"
+        payment.result_description = "Unable to submit STK request to Safaricom"
+        db.commit()
+        raise HTTPException(status_code=502, detail=payment.result_description) from exc
     if str(result.get("ResponseCode")) != "0" or not result.get("CheckoutRequestID"):
         payment.status = "failed"
         payment.result_code = str(result.get("ResponseCode", "unknown"))
@@ -156,11 +157,21 @@ def process_stk_callback(db, payload: dict) -> dict:
     callback_amount = metadata.get("Amount")
     callback_phone = str(metadata.get("PhoneNumber", ""))
     receipt = str(metadata.get("MpesaReceiptNumber", ""))
-    if callback_amount is None or int(callback_amount) * 100 != payment.amount_minor or callback_phone != payment.phone_number or not receipt:
+    try:
+        amount_matches = callback_amount is not None and int(callback_amount) * 100 == payment.amount_minor
+    except (TypeError, ValueError):
+        amount_matches = False
+    if not amount_matches or callback_phone != payment.phone_number or not receipt:
         payment.status = "needs_review"
         payment.result_description = "Callback metadata did not match the initiated payment; manual review required"
         db.commit()
         return {"ResultCode": 0, "ResultDesc": "Callback received for manual review"}
+    duplicate_receipt = db.scalar(select(MpesaPayment).where(MpesaPayment.mpesa_receipt == receipt, MpesaPayment.id != payment.id))
+    if duplicate_receipt:
+        payment.status = "needs_review"
+        payment.result_description = "M-Pesa receipt has already been associated with another payment"
+        db.commit()
+        return {"ResultCode": 0, "ResultDesc": "Payment received for manual review"}
     try:
         verification = query_stk_status(checkout_id)
     except HTTPException:
