@@ -16,7 +16,7 @@ class Settings:
             raise RuntimeError("Set a unique PII_HASH_SECRET environment variable in production.")
         if self.environment == "production" and "DATA_ENCRYPTION_KEY" not in os.environ:
             raise RuntimeError("Set a unique DATA_ENCRYPTION_KEY Fernet key in production.")
-        self.access_token_minutes = int(os.getenv("ACCESS_TOKEN_MINUTES", "30"))
+        self.setup_token = os.getenv("HELA_SETUP_TOKEN", "").strip()\n        self.access_token_minutes = int(os.getenv("ACCESS_TOKEN_MINUTES", "30"))
         self.mpesa_environment = os.getenv("MPESA_ENV", "sandbox").lower()
         self.mpesa_consumer_key = os.getenv("MPESA_CONSUMER_KEY", "")
         self.mpesa_consumer_secret = os.getenv("MPESA_CONSUMER_SECRET", "")
