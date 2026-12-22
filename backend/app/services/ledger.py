@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from app.models.account import Account
 from app.models.transaction import Transaction
+from app.models.product import Product
 from app.services.audit import record_audit
 from app.services.accounting import post_journal
 
@@ -18,6 +19,11 @@ def _account_for_update(db, account_id: str) -> Account:
     if account.status != "active":
         raise HTTPException(status_code=409, detail="Account is not active")
     return account
+
+
+def _minimum_balance(db, account: Account) -> int:
+    product = db.get(Product, account.product_id) if account.product_id else None
+    return product.min_opening_balance_minor if product else 0
 
 
 def _existing(db, key: str):
@@ -70,8 +76,8 @@ def post_withdrawal(db, actor, account_id: str, amount_minor: int, description: 
         raise HTTPException(status_code=409, detail="Share capital withdrawals require the member exit/redemption process")
     if account.account_type == "fixed_deposit" and (not account.maturity_date or date.today() < account.maturity_date):
         raise HTTPException(status_code=409, detail="Fixed deposit funds are locked until maturity")
-    if account.available_balance_minor < amount_minor:
-        raise HTTPException(status_code=409, detail="Insufficient available balance")
+    if account.available_balance_minor - amount_minor < _minimum_balance(db, account):
+        raise HTTPException(status_code=409, detail="Withdrawal would breach the product minimum balance")
     account.balance_minor -= amount_minor
     account.available_balance_minor -= amount_minor
     tx = Transaction(transaction_ref=f"HL{uuid4().hex[:16].upper()}", account_id=account.id, transaction_type="withdrawal", amount_minor=amount_minor, currency=account.currency, description=description or "Cash withdrawal", reference_number=reference, teller_id=actor.id, branch_id=account.branch_id, channel=channel, idempotency_key=key)
@@ -118,8 +124,8 @@ def post_transfer(db, actor, source_id: str, destination_id: str, amount_minor: 
         raise HTTPException(status_code=409, detail="Internal transfers are currently supported between savings accounts only")
     if source.currency != destination.currency:
         raise HTTPException(status_code=409, detail="Cross-currency transfers are not supported")
-    if source.available_balance_minor < amount_minor:
-        raise HTTPException(status_code=409, detail="Insufficient available balance")
+    if source.available_balance_minor - amount_minor < _minimum_balance(db, source):
+        raise HTTPException(status_code=409, detail="Transfer would breach the source product minimum balance")
     source.balance_minor -= amount_minor
     source.available_balance_minor -= amount_minor
     destination.balance_minor += amount_minor
