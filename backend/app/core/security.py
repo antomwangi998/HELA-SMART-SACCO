@@ -2,7 +2,6 @@
 
 import hashlib
 import hmac
-import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -47,8 +46,6 @@ def decode_access_token(token: str) -> dict | None:
 
 
 from cryptography.fernet import Fernet, InvalidToken
-import hashlib
-import hmac
 
 
 def encrypt_pii(value: str) -> str:
@@ -65,4 +62,4 @@ def decrypt_pii(value: str) -> str:
 
 
 def hash_pii(value: str) -> str:
-    return hmac.new(settings.jwt_secret.encode("utf-8"), value.strip().casefold().encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.new(settings.pii_hash_secret.encode("utf-8"), value.strip().casefold().encode("utf-8"), hashlib.sha256).hexdigest()
