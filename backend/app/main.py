@@ -3,6 +3,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+# Import models so SQLAlchemy metadata is populated for the bootstrap command.
+from app import models  # noqa: F401
+from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.core.config import settings
 
@@ -21,6 +24,7 @@ app.add_middleware(
 )
 
 app.include_router(health_router, prefix="/api")
+app.include_router(auth_router, prefix="/api")
 
 
 @app.get("/", tags=["system"])
