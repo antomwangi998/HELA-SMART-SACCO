@@ -115,8 +115,12 @@ def test_mpesa_rejects_invalid_phone():
 from app.models.user import User
 from app.models.member import Member
 from app.models.account import Account
+from app.models.loan import Loan
+from app.models.loan_installment import LoanInstallment
+from app.models.loan_repayment_allocation import LoanRepaymentAllocation
 from app.services.ledger import post_deposit, post_withdrawal, post_transfer
 from app.services.reversals import reverse_transaction
+from app.services.loans import repay_loan
 
 
 def _ledger_fixture():
@@ -207,3 +211,41 @@ def test_reducing_balance_schedule_amortizes_principal():
     assert sum(row["principal_due_minor"] for row in rows) == 1_000_000
     assert sum(row["interest_due_minor"] for row in rows) > 0
     assert sum(row["interest_due_minor"] for row in rows) < 120_000
+
+
+def test_loan_repayment_allocates_to_schedule_and_reversal_restores_it():
+    from datetime import date, timedelta
+    engine, db, actor, account, _ = _ledger_fixture()
+    account.balance_minor = 10000
+    account.available_balance_minor = 10000
+    loan = Loan(loan_no="LN-TEST-0001", member_id=account.member_id, principal_amount_minor=10000, approved_amount_minor=10000, interest_rate=12.0, interest_method="flat", term_months=2, status="active", outstanding_principal_minor=10000, outstanding_interest_minor=1000, total_repaid_minor=0, created_by=actor.id)
+    db.add(loan)
+    db.flush()
+    first = LoanInstallment(loan_id=loan.id, installment_no=1, due_date=date.today() + timedelta(days=30), principal_due_minor=5000, interest_due_minor=500)
+    second = LoanInstallment(loan_id=loan.id, installment_no=2, due_date=date.today() + timedelta(days=60), principal_due_minor=5000, interest_due_minor=500)
+    db.add_all([first, second,
+        ChartAccount(code="1100", name="Loans Receivable", account_type="asset", normal_balance="debit"),
+        ChartAccount(code="4000", name="Interest Income", account_type="income", normal_balance="credit"),
+    ])
+    db.commit()
+    repayment = repay_loan(db, actor, loan.id, account.id, 6000, "loan-repay-key-001")
+    db.refresh(loan)
+    db.refresh(account)
+    assert loan.outstanding_principal_minor == 5000
+    assert loan.outstanding_interest_minor == 0
+    assert loan.total_repaid_minor == 6000
+    allocations = db.scalars(select(LoanRepaymentAllocation).where(LoanRepaymentAllocation.transaction_id == repayment.id)).all()
+    assert sum(x.principal_paid_minor + x.interest_paid_minor for x in allocations) == 6000
+    reversal = reverse_transaction(db, actor, repayment.id, "Incorrect repayment entry")
+    db.refresh(loan)
+    db.refresh(account)
+    db.refresh(first)
+    db.refresh(second)
+    assert account.balance_minor == 10000
+    assert loan.outstanding_principal_minor == 10000
+    assert loan.outstanding_interest_minor == 1000
+    assert loan.total_repaid_minor == 0
+    assert first.principal_paid_minor == first.interest_paid_minor == 0
+    assert second.principal_paid_minor == second.interest_paid_minor == 0
+    assert reversal.reversal_of_id == repayment.id
+    engine.dispose()
