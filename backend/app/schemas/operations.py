@@ -147,6 +147,8 @@ class ReversalCommand(BaseModel):
 
 
 class LoanInstallmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     installment_no: int
     due_date: date
