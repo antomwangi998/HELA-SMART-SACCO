@@ -25,6 +25,7 @@ def test_core_routes_are_registered():
         "/api/branches", "/api/products", "/api/staff",
         "/api/accounting/chart", "/api/accounting/trial-balance", "/api/accounting/journals", "/api/accounting/reconciliation/member-balances",
         "/api/payments/mpesa/stk-push", "/api/payments/mpesa/callback",
+        "/api/auth/register", "/api/me", "/api/me/statement", "/api/me/loans", "/api/me/investments", "/api/me/stk_deposit", "/api/me/loan_apply",
     ]
     for path in expected:
         assert path in paths
@@ -249,3 +250,38 @@ def test_loan_repayment_allocates_to_schedule_and_reversal_restores_it():
     assert second.principal_paid_minor == second.interest_paid_minor == 0
     assert reversal.reversal_of_id == repayment.id
     engine.dispose()
+
+
+def test_member_self_registration_phone_login_and_kyc_gate():
+    from app.database import get_db
+    from app.models.member import Member
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    def override_get_db():
+        with Session(engine) as db:
+            yield db
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        registration = client.post("/api/auth/register", json={
+            "first_name": "Test", "last_name": "Member", "phone": "0712345678",
+            "id_number": "12345678", "email": "portal-test@example.com",
+            "password": "strong-password-123",
+        })
+        assert registration.status_code == 201
+        result = registration.json()
+        assert result["token"] == result["access_token"]
+        assert result["member_no"].startswith("HELA-")
+        login = client.post("/api/auth/login", json={"phone": "0712345678", "password": "strong-password-123"})
+        assert login.status_code == 200
+        token = login.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        dashboard = client.get("/api/me", headers=headers)
+        assert dashboard.status_code == 200
+        assert dashboard.json()["kyc_status"] == "pending"
+        assert dashboard.json()["balance"] == 0
+        assert client.get("/api/me/statement", headers=headers).json() == []
+        blocked = client.post("/api/me/loan_apply", headers=headers, json={"amount": 1000, "term_months": 6, "purpose": "Emergency expenses"})
+        assert blocked.status_code == 403
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
