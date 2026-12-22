@@ -14,6 +14,7 @@ class Member(Base):
     last_name: Mapped[str] = mapped_column(String(80), nullable=False)
     other_names: Mapped[str | None] = mapped_column(String(120))
     id_number: Mapped[str | None] = mapped_column(String(40), index=True)
+    id_number_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     id_number_encrypted: Mapped[str | None] = mapped_column(Text)
     phone: Mapped[str | None] = mapped_column(String(30), index=True)
     phone_encrypted: Mapped[str | None] = mapped_column(Text)
