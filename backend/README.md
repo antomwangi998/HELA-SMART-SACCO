@@ -44,6 +44,18 @@ The API refuses to start in production if the development JWT secret is still be
 
 ## Initial endpoints
 
+### Setup and administration
+
+- `POST /api/branches` — create a branch
+- `GET /api/branches` — list branches
+- `POST /api/products` — configure savings, shares, fixed-deposit or loan products
+- `GET /api/products` — list active products
+- `POST /api/staff` — create a staff/member login with an assigned HELA role
+- `GET /api/staff` — list staff accounts
+- `POST /api/staff/{user_id}/deactivate` — deactivate a staff login
+
+Branch-scoped roles are assigned a branch when their login is created. Their member, account, transaction and loan queries are restricted to that branch. Only super administrators and administrators can create branches and staff accounts.
+
 ### Member operations
 
 - `POST /api/members` — staff member onboarding; national ID is encrypted at rest and indexed through a keyed hash
