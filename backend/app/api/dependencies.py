@@ -41,3 +41,15 @@ def require_roles(*roles: str):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
         return user
     return role_checker
+
+
+BRANCH_SCOPED_ROLES = {
+    "branch_manager", "senior_loans_officer", "loans_officer", "senior_teller",
+    "teller", "accountant", "field_officer", "credit_analyst", "agent",
+}
+
+
+def assert_branch_access(user: User, branch_id: str | None) -> None:
+    if user.role in BRANCH_SCOPED_ROLES:
+        if not user.branch_id or branch_id != user.branch_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This staff account cannot access records outside its assigned branch")
