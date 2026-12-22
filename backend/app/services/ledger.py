@@ -22,9 +22,15 @@ def _existing(db, key: str):
     return db.scalar(select(Transaction).where(Transaction.idempotency_key == key))
 
 
+def _assert_same_request(existing, account_id: str, amount_minor: int, transaction_type: str):
+    if existing and (existing.account_id != account_id or existing.amount_minor != amount_minor or existing.transaction_type != transaction_type):
+        raise HTTPException(status_code=409, detail="Idempotency key was already used for a different operation")
+
+
 def post_deposit(db, actor, account_id: str, amount_minor: int, description: str | None, reference: str | None, key: str, channel: str = "branch"):
     existing = _existing(db, key)
     if existing:
+        _assert_same_request(existing, account_id, amount_minor, "deposit")
         return existing
     account = _account_for_update(db, account_id)
     account.balance_minor += amount_minor
@@ -47,6 +53,7 @@ def post_deposit(db, actor, account_id: str, amount_minor: int, description: str
 def post_withdrawal(db, actor, account_id: str, amount_minor: int, description: str | None, reference: str | None, key: str, channel: str = "branch"):
     existing = _existing(db, key)
     if existing:
+        _assert_same_request(existing, account_id, amount_minor, "withdrawal")
         return existing
     account = _account_for_update(db, account_id)
     if account.available_balance_minor < amount_minor:
@@ -71,6 +78,7 @@ def post_withdrawal(db, actor, account_id: str, amount_minor: int, description: 
 def post_transfer(db, actor, source_id: str, destination_id: str, amount_minor: int, description: str | None, key: str):
     existing = _existing(db, key)
     if existing:
+        _assert_same_request(existing, source_id, amount_minor, "transfer_out")
         return existing
     if source_id == destination_id:
         raise HTTPException(status_code=422, detail="Source and destination accounts must differ")
@@ -93,7 +101,7 @@ def post_transfer(db, actor, source_id: str, destination_id: str, amount_minor: 
     destination.available_balance_minor += amount_minor
     ref = f"HL{uuid4().hex[:16].upper()}"
     debit = Transaction(transaction_ref=ref, account_id=source.id, transaction_type="transfer_out", amount_minor=amount_minor, currency=source.currency, description=description or f"Transfer to {destination.account_no}", teller_id=actor.id, branch_id=source.branch_id, channel="internal", idempotency_key=key)
-    credit = Transaction(transaction_ref=f"{ref}-C", account_id=destination.id, transaction_type="transfer_in", amount_minor=amount_minor, currency=destination.currency, description=description or f"Transfer from {source.account_no}", teller_id=actor.id, branch_id=destination.branch_id, channel="internal", idempotency_key=f"{key}:credit")
+    credit = Transaction(transaction_ref=f"{ref}-C", account_id=destination.id, transaction_type="transfer_in", amount_minor=amount_minor, currency=destination.currency, description=description or f"Transfer from {source.account_no}", teller_id=actor.id, branch_id=destination.branch_id, channel="internal", idempotency_key=None)
     db.add_all([debit, credit])
     record_audit(db, actor.id, "account.transfer", "account", source.id, {"destination_account_id": destination.id, "amount_minor": amount_minor, "transaction_ref": ref})
     try:
