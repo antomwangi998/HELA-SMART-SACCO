@@ -3,7 +3,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
-from app.api.dependencies import require_roles
+from app.api.dependencies import require_roles, assert_branch_access
 from app.core.security import encrypt_pii, hash_pii
 from app.database import get_db
 from app.models.branch import Branch
@@ -24,11 +24,13 @@ def create_member(payload: MemberCreate, db: Session = Depends(get_db), actor: U
         raise HTTPException(status_code=409, detail="A member with this phone number already exists")
     if payload.id_number and db.scalar(select(Member).where(Member.id_number_hash == hash_pii(payload.id_number), Member.deleted_at.is_(None))):
         raise HTTPException(status_code=409, detail="A member with this ID number already exists")
-    if payload.branch_id and not db.get(Branch, payload.branch_id):
+    branch_id = payload.branch_id or actor.branch_id
+    assert_branch_access(actor, branch_id)
+    if branch_id and not db.get(Branch, branch_id):
         raise HTTPException(status_code=404, detail="Branch not found")
     member = Member(
         member_no=f"HELA-{uuid4().hex[:10].upper()}",
-        branch_id=payload.branch_id,
+        branch_id=branch_id,
         first_name=payload.first_name.strip(),
         last_name=payload.last_name.strip(),
         other_names=payload.other_names,
@@ -59,6 +61,8 @@ def list_members(q: str | None = Query(default=None, max_length=100), status_fil
     if q:
         term = f"%{q.strip()}%"
         stmt = stmt.where(or_(Member.member_no.ilike(term), Member.first_name.ilike(term), Member.last_name.ilike(term), Member.phone.ilike(term)))
+    if actor.role in {"branch_manager", "senior_loans_officer", "loans_officer", "senior_teller", "teller", "accountant", "field_officer", "credit_analyst", "agent"}:
+        stmt = stmt.where(Member.branch_id == actor.branch_id)
     if status_filter:
         stmt = stmt.where(Member.kyc_status == status_filter)
     return db.scalars(stmt.order_by(Member.created_at.desc()).offset(offset).limit(limit)).all()
@@ -69,6 +73,7 @@ def get_member(member_id: str, db: Session = Depends(get_db), actor: User = Depe
     member = db.get(Member, member_id)
     if not member or member.deleted_at:
         raise HTTPException(status_code=404, detail="Member not found")
+    assert_branch_access(actor, member.branch_id)
     return member
 
 
@@ -77,6 +82,7 @@ def approve_member_kyc(member_id: str, db: Session = Depends(get_db), actor: Use
     member = db.get(Member, member_id)
     if not member or member.deleted_at:
         raise HTTPException(status_code=404, detail="Member not found")
+    assert_branch_access(actor, member.branch_id)
     if member.kyc_status == "approved":
         return member
     if member.kyc_status == "rejected":
@@ -94,6 +100,7 @@ def reject_member_kyc(member_id: str, reason: str = Query(min_length=5, max_leng
     member = db.get(Member, member_id)
     if not member or member.deleted_at:
         raise HTTPException(status_code=404, detail="Member not found")
+    assert_branch_access(actor, member.branch_id)
     if member.kyc_status == "approved":
         raise HTTPException(status_code=409, detail="Approved KYC cannot be rejected through this endpoint")
     member.kyc_status = "rejected"
