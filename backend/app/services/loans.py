@@ -43,6 +43,8 @@ def apply_for_loan(db, actor, member_id: str, product_id: str, amount_minor: int
         raise HTTPException(status_code=422, detail="Requested amount is outside this loan product's limits")
     if not 1 <= term_months <= product.max_term_months:
         raise HTTPException(status_code=422, detail="Loan term exceeds the product limit")
+    if product.currency != "KES":
+        raise HTTPException(status_code=422, detail="Loan products currently support KES only")
     if product.interest_rate < 0 or product.interest_method not in ("flat", "reducing_balance"):
         raise HTTPException(status_code=422, detail="Loan product interest configuration is invalid")
     loan = Loan(loan_no=f"LN-{uuid4().hex[:12].upper()}", member_id=member.id, product_id=product.id, branch_id=member.branch_id, loan_purpose=purpose.strip(), principal_amount_minor=amount_minor, interest_rate=product.interest_rate, interest_method=product.interest_method, term_months=term_months, status="pending", created_by=actor.id)
