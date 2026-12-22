@@ -1,6 +1,7 @@
 """Loan lifecycle rules. Rates are annual percentages and balances use minor units."""
 from decimal import Decimal, ROUND_HALF_UP
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+import calendar
 from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -9,6 +10,8 @@ from app.models.loan import Loan
 from app.models.member import Member
 from app.models.product import Product
 from app.models.transaction import Transaction
+from app.models.loan_installment import LoanInstallment
+from app.models.loan_repayment_allocation import LoanRepaymentAllocation
 from app.services.audit import record_audit
 from app.services.accounting import post_journal
 
@@ -29,6 +32,59 @@ def calculate_interest(principal_minor: int, annual_rate: float, months: int, me
     else:
         raise HTTPException(status_code=422, detail="Loan product interest method must be flat or reducing_balance")
     return max(0, int(interest.quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
+
+
+def _add_months(source: date, months: int) -> date:
+    month_index = source.month - 1 + months
+    year = source.year + month_index // 12
+    month = month_index % 12 + 1
+    day = min(source.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def build_installment_schedule(principal_minor: int, annual_rate: float, months: int, method: str, first_due_date: date) -> list[dict]:
+    if principal_minor <= 0 or months < 1:
+        raise HTTPException(status_code=422, detail="Loan schedule requires a positive principal and term")
+    principal = Decimal(principal_minor)
+    annual = Decimal(str(annual_rate))
+    rows = []
+    if method == "flat":
+        total_interest = calculate_interest(principal_minor, annual_rate, months, method)
+        base_principal, principal_remainder = divmod(principal_minor, months)
+        base_interest, interest_remainder = divmod(total_interest, months)
+        for index in range(1, months + 1):
+            rows.append({
+                "installment_no": index,
+                "due_date": _add_months(first_due_date, index),
+                "principal_due_minor": base_principal + (principal_remainder if index == months else 0),
+                "interest_due_minor": base_interest + (interest_remainder if index == months else 0),
+            })
+        return rows
+    if method != "reducing_balance":
+        raise HTTPException(status_code=422, detail="Unsupported loan interest method")
+    monthly_rate = annual / Decimal(1200)
+    if monthly_rate == 0:
+        payment_minor = int((principal / Decimal(months)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    else:
+        payment = principal * monthly_rate / (Decimal(1) - (Decimal(1) + monthly_rate) ** Decimal(-months))
+        payment_minor = int(payment.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    remaining = principal_minor
+    for index in range(1, months + 1):
+        interest_due = int((Decimal(remaining) * monthly_rate).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        if index == months:
+            principal_due = remaining
+        else:
+            principal_due = min(remaining, max(0, payment_minor - interest_due))
+        rows.append({
+            "installment_no": index,
+            "due_date": _add_months(first_due_date, index),
+            "principal_due_minor": principal_due,
+            "interest_due_minor": interest_due,
+        })
+        remaining -= principal_due
+    if remaining > 0:
+        rows[-1]["principal_due_minor"] += remaining
+    return rows
 
 
 def apply_for_loan(db, actor, member_id: str, product_id: str, amount_minor: int, term_months: int, purpose: str):
@@ -70,14 +126,18 @@ def approve_loan(db, actor, loan_id: str, approved_amount_minor: int):
         raise HTTPException(status_code=409, detail="Loan product is unavailable")
     if approved_amount_minor > loan.principal_amount_minor or approved_amount_minor < product.min_loan_amount_minor:
         raise HTTPException(status_code=422, detail="Approved amount must be within the requested amount and product minimum")
-    interest = calculate_interest(approved_amount_minor, loan.interest_rate, loan.term_months, loan.interest_method)
+    approval_date = datetime.utcnow().date()
+    schedule = build_installment_schedule(approved_amount_minor, loan.interest_rate, loan.term_months, loan.interest_method, approval_date)
+    for item in schedule:
+        db.add(LoanInstallment(loan_id=loan.id, **item))
+    interest = sum(item["interest_due_minor"] for item in schedule)
     loan.approved_amount_minor = approved_amount_minor
     loan.outstanding_principal_minor = approved_amount_minor
     loan.outstanding_interest_minor = interest
     loan.status = "approved"
     loan.approved_by = actor.id
     loan.approved_at = datetime.utcnow()
-    loan.next_payment_date = (datetime.utcnow().date() + timedelta(days=30))
+    loan.next_payment_date = schedule[0]["due_date"]
     record_audit(db, actor.id, "loan.approved", "loan", loan.id, {"approved_amount_minor": approved_amount_minor, "interest_minor": interest, "method": loan.interest_method})
     db.commit()
     db.refresh(loan)
@@ -165,8 +225,36 @@ def repay_loan(db, actor, loan_id: str, account_id: str, amount_minor: int, idem
     total_due = loan.outstanding_interest_minor + loan.outstanding_principal_minor
     if amount_minor > total_due:
         raise HTTPException(status_code=422, detail="Repayment exceeds the outstanding loan balance")
-    interest_paid = min(amount_minor, loan.outstanding_interest_minor)
-    principal_paid = amount_minor - interest_paid
+    installments = db.scalars(select(LoanInstallment).where(LoanInstallment.loan_id == loan.id).order_by(LoanInstallment.installment_no).with_for_update()).all()
+    if not installments:
+        raise HTTPException(status_code=409, detail="Loan repayment schedule is missing")
+    remaining_payment = amount_minor
+    principal_paid = 0
+    interest_paid = 0
+    allocations = []
+    for installment in installments:
+        if remaining_payment <= 0:
+            break
+        interest_due = installment.interest_due_minor - installment.interest_paid_minor
+        principal_due = installment.principal_due_minor - installment.principal_paid_minor
+        paid_interest = min(remaining_payment, interest_due)
+        remaining_payment -= paid_interest
+        paid_principal = min(remaining_payment, principal_due)
+        remaining_payment -= paid_principal
+        if paid_interest or paid_principal:
+            installment.interest_paid_minor += paid_interest
+            installment.principal_paid_minor += paid_principal
+            if installment.interest_paid_minor == installment.interest_due_minor and installment.principal_paid_minor == installment.principal_due_minor:
+                installment.status = "paid"
+            elif installment.due_date < date.today():
+                installment.status = "overdue"
+            else:
+                installment.status = "partial"
+            allocations.append((installment, paid_principal, paid_interest))
+            principal_paid += paid_principal
+            interest_paid += paid_interest
+    if remaining_payment > 0:
+        raise HTTPException(status_code=422, detail="Repayment exceeds the remaining scheduled balance")
     account.balance_minor -= amount_minor
     account.available_balance_minor -= amount_minor
     loan.outstanding_interest_minor -= interest_paid
@@ -176,11 +264,14 @@ def repay_loan(db, actor, loan_id: str, account_id: str, amount_minor: int, idem
         loan.status = "closed"
         loan.next_payment_date = None
     else:
-        loan.next_payment_date = (datetime.utcnow().date() + timedelta(days=30))
+        next_installment = next((row for row in installments if row.status != "paid"), None)
+        loan.next_payment_date = next_installment.due_date if next_installment else None
     ref = f"HL{uuid4().hex[:16].upper()}"
     tx = Transaction(transaction_ref=ref, account_id=account.id, transaction_type="loan_repayment", amount_minor=amount_minor, currency=account.currency, description=f"Loan repayment {loan.loan_no}", loan_id=loan.id, teller_id=actor.id, branch_id=account.branch_id, channel="loan", idempotency_key=idempotency_key)
     db.add(tx)
     db.flush()
+    for installment, paid_principal, paid_interest in allocations:
+        db.add(LoanRepaymentAllocation(transaction_id=tx.id, installment_id=installment.id, principal_paid_minor=paid_principal, interest_paid_minor=paid_interest))
     journal_lines = [
         {"code": "2000", "debit_minor": amount_minor, "branch_id": account.branch_id, "member_id": loan.member_id, "member_account_id": account.id, "loan_id": loan.id, "memo": "Member repayment received"},
     ]
