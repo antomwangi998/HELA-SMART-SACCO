@@ -472,7 +472,17 @@ document.addEventListener('DOMContentLoaded',()=>{
   const saved=localStorage.getItem('hlp');
   if(saved)document.getElementById('l-phone').value=saved;
   document.getElementById('l-phone').addEventListener('change',e=>localStorage.setItem('hlp',e.target.value));
-  if(!T||!ME){window.location.replace('login.html');return;}
+  if(!T){window.location.replace('login.html');return;}
+  if(localStorage.getItem('hela_force_password_change')==='1'){
+    ME=ME||{name:'HELA Member'};
+    document.getElementById('auth').style.display='none';
+    document.getElementById('app').style.display='flex';
+    document.getElementById('tb-name').textContent=ME.name||'HELA Member';
+    document.getElementById('tb-sub').textContent='Secure account setup';
+    openMo('password-mo');
+    return;
+  }
+  if(!ME){window.location.replace('login.html');return;}
   loadMe().then(()=>showApp()).catch(()=>doLogout());
 });
 
@@ -503,6 +513,7 @@ async function submitPasswordChange(){
   const btn=document.getElementById('cp-btn');btn.disabled=true;btn.textContent='Updating…';
   try{
     await api('/api/auth/change-password',{method:'POST',body:JSON.stringify({current_password,new_password})});
+    localStorage.removeItem('hela_force_password_change');
     closeMo();toast('Password updated successfully','ok');
     await loadMe();showApp();
   }catch(e){showErr('cp-err',e.message);}
