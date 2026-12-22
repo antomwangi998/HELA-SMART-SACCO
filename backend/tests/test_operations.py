@@ -20,7 +20,7 @@ def test_core_routes_are_registered():
         "/api/members", "/api/members/{member_id}/kyc/approve",
         "/api/accounts", "/api/transactions/deposit/{account_id}",
         "/api/transactions/withdraw/{account_id}", "/api/transactions/transfer/{source_account_id}", "/api/transactions/{transaction_id}/reverse",
-        "/api/loans/applications", "/api/loans/{loan_id}/approve",
+        "/api/loans/applications", "/api/loans/{loan_id}/approve", "/api/loans/{loan_id}/schedule",
         "/api/loans/{loan_id}/disburse", "/api/loans/{loan_id}/repay",
         "/api/branches", "/api/products", "/api/staff",
         "/api/accounting/chart", "/api/accounting/trial-balance", "/api/accounting/journals", "/api/accounting/reconciliation/member-balances",
@@ -56,6 +56,7 @@ from app.models.journal import JournalLine
 from app.services.accounting import post_journal
 from app.core.security import encrypt_pii, decrypt_pii, hash_pii
 from app.services.mpesa import normalize_ke_phone
+from app.services.loans import build_installment_schedule
 
 
 def test_member_id_encryption_round_trip_and_hash():
@@ -188,3 +189,21 @@ def test_deposit_reversal_restores_member_balance_and_posts_compensating_entry()
     lines = db.scalars(select(JournalLine).where(JournalLine.journal_entry_id == reversal.journal_entry_id)).all()
     assert sum(line.debit_minor for line in lines) == sum(line.credit_minor for line in lines) == 4500
     engine.dispose()
+
+
+def test_flat_loan_schedule_sums_to_approved_principal_and_interest():
+    from datetime import date
+    rows = build_installment_schedule(1_000_000, 12.0, 12, "flat", date(2026, 1, 31))
+    assert len(rows) == 12
+    assert sum(row["principal_due_minor"] for row in rows) == 1_000_000
+    assert sum(row["interest_due_minor"] for row in rows) == 120_000
+    assert rows[0]["due_date"].isoformat() == "2026-02-28"
+
+
+def test_reducing_balance_schedule_amortizes_principal():
+    from datetime import date
+    rows = build_installment_schedule(1_000_000, 12.0, 12, "reducing_balance", date(2026, 1, 15))
+    assert len(rows) == 12
+    assert sum(row["principal_due_minor"] for row in rows) == 1_000_000
+    assert sum(row["interest_due_minor"] for row in rows) > 0
+    assert sum(row["interest_due_minor"] for row in rows) < 120_000
