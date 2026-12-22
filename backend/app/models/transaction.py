@@ -23,5 +23,6 @@ class Transaction(Base):
     channel: Mapped[str] = mapped_column(String(30), default="branch", nullable=False)
     idempotency_key: Mapped[str | None] = mapped_column(String(100), unique=True)
     is_reversed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    reversal_of_id: Mapped[str | None] = mapped_column(ForeignKey("transactions.id"), unique=True)
     posted_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
     transaction_date: Mapped[date] = mapped_column(Date, default=date.today, nullable=False)
