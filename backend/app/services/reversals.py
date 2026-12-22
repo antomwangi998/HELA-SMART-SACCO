@@ -4,6 +4,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import select
 from app.models.account import Account
+from app.models.product import Product
 from app.models.chart_account import ChartAccount
 from app.models.journal import JournalLine
 from app.models.loan import Loan
@@ -52,8 +53,10 @@ def reverse_transaction(db, actor, transaction_id: str, reason: str) -> Transact
 
     account = db.scalar(select(Account).where(Account.id == original.account_id).with_for_update()) if original.account_id else None
     if original.transaction_type in ("deposit", "opening_deposit"):
-        if not account or account.available_balance_minor < original.amount_minor:
-            raise HTTPException(status_code=409, detail="Insufficient available balance to reverse this deposit")
+        product = db.get(Product, account.product_id) if account and account.product_id else None
+        minimum_balance = product.min_opening_balance_minor if product else 0
+        if not account or account.available_balance_minor - original.amount_minor < minimum_balance:
+            raise HTTPException(status_code=409, detail="Reversal would breach the product minimum balance")
         account.balance_minor -= original.amount_minor
         account.available_balance_minor -= original.amount_minor
     elif original.transaction_type == "withdrawal":
@@ -68,8 +71,10 @@ def reverse_transaction(db, actor, transaction_id: str, reason: str) -> Transact
         if not counterpart or counterpart.is_reversed:
             raise HTTPException(status_code=409, detail="Transfer counterpart is missing or already reversed")
         destination = db.scalar(select(Account).where(Account.id == counterpart.account_id).with_for_update())
-        if not destination or destination.available_balance_minor < original.amount_minor:
-            raise HTTPException(status_code=409, detail="Destination account no longer has enough available funds to reverse the transfer")
+        destination_product = db.get(Product, destination.product_id) if destination and destination.product_id else None
+        destination_minimum = destination_product.min_opening_balance_minor if destination_product else 0
+        if not destination or destination.available_balance_minor - original.amount_minor < destination_minimum:
+            raise HTTPException(status_code=409, detail="Destination account no longer has enough available funds to reverse the transfer without breaching its minimum balance")
         account.balance_minor += original.amount_minor
         account.available_balance_minor += original.amount_minor
         destination.balance_minor -= original.amount_minor
@@ -78,8 +83,10 @@ def reverse_transaction(db, actor, transaction_id: str, reason: str) -> Transact
         loan = db.scalar(select(Loan).where(Loan.id == original.loan_id).with_for_update()) if original.loan_id else None
         if not loan or loan.status != "active" or loan.total_repaid_minor > 0:
             raise HTTPException(status_code=409, detail="A loan disbursement can only be reversed before any repayment is posted")
-        if not account or account.available_balance_minor < original.amount_minor:
-            raise HTTPException(status_code=409, detail="Insufficient available funds to reverse the loan disbursement")
+        account_product = db.get(Product, account.product_id) if account and account.product_id else None
+        account_minimum = account_product.min_opening_balance_minor if account_product else 0
+        if not account or account.available_balance_minor - original.amount_minor < account_minimum:
+            raise HTTPException(status_code=409, detail="Reversing the loan disbursement would breach the account minimum balance")
         account.balance_minor -= original.amount_minor
         account.available_balance_minor -= original.amount_minor
         loan.status = "approved"
