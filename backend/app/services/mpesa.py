@@ -46,7 +46,7 @@ def _access_token(client: httpx.Client, base: str, key: str, secret: str) -> str
         if not token:
             raise HTTPException(status_code=502, detail="Safaricom did not return an access token")
         return token
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Unable to authenticate with Safaricom Daraja") from exc
 
 
@@ -62,14 +62,14 @@ def initiate_stk(db, actor: User, account: Account, phone: str, amount_minor: in
     if account.status != "active" or account.account_type != "savings" or account.currency != "KES":
         raise HTTPException(status_code=409, detail="M-Pesa deposits require an active KES savings account")
     phone = normalize_ke_phone(phone)
-    base, key, secret, shortcode, passkey = _configuration()
-    with httpx.Client(timeout=25.0) as auth_client:
-        token = _access_token(auth_client, base, key, secret)
     existing = db.scalar(select(MpesaPayment).where(MpesaPayment.idempotency_key == idempotency_key))
     if existing:
         if existing.account_id != account.id or existing.amount_minor != amount_minor or existing.phone_number != phone:
             raise HTTPException(status_code=409, detail="Idempotency key was already used for a different M-Pesa request")
         return existing
+    base, key, secret, shortcode, passkey = _configuration()
+    with httpx.Client(timeout=25.0) as auth_client:
+        token = _access_token(auth_client, base, key, secret)
     payment = MpesaPayment(account_id=account.id, created_by=actor.id, amount_minor=amount_minor, phone_number=phone, idempotency_key=idempotency_key, status="initiating")
     db.add(payment)
     try:
