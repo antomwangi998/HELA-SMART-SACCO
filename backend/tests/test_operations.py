@@ -25,7 +25,7 @@ def test_core_routes_are_registered():
         "/api/branches", "/api/products", "/api/staff",
         "/api/accounting/chart", "/api/accounting/trial-balance", "/api/accounting/journals", "/api/accounting/reconciliation/member-balances",
         "/api/payments/mpesa/stk-push", "/api/payments/mpesa/callback",
-        "/api/auth/register", "/api/me", "/api/me/statement", "/api/me/loans", "/api/me/investments", "/api/me/loan-products", "/api/me/loan-products", "/api/me/stk_deposit", "/api/me/loan_apply",
+        "/api/auth/register", "/api/me", "/api/me/statement", "/api/me/loans", "/api/me/investments", "/api/me/loan-products", "/api/me/stk_deposit", "/api/me/loan_apply",
     ]
     for path in expected:
         assert path in paths
