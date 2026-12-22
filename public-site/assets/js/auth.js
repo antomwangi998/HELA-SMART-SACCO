@@ -25,15 +25,20 @@
     event.preventDefault();error.style.display="none";
     const button=$("login-submit");setBusy(button,true,"Sign in securely →");
     try{
-      const result=await request("/api/auth/login",{method:"POST",body:JSON.stringify({phone:$("login-phone").value.trim(),password:$("login-password").value})});
-      if(!result.token)throw new Error("The server did not return an access token.");
-      localStorage.setItem("ht",result.token);
+      const identifier=$("login-phone").value.trim();
+      const digits=identifier.replace(/\\D/g,"");
+      const isPhone=/^[+\\d\\s()-]+$/.test(identifier)&&digits.length>=9;
+      const credentials=isPhone?{phone:identifier,password:$("login-password").value}:{username:identifier,password:$("login-password").value};
+      const result=await request("/api/auth/login",{method:"POST",body:JSON.stringify(credentials)});
+      const token=result.access_token||result.token;
+      if(!token)throw new Error("The API response did not contain an access token. Check that the API URL points to the HELA backend.");
+      localStorage.setItem("ht",token);
       if(result.user?.must_change_password){
         message(success,"Your account requires a password update. Continue to the secure password-change screen.");
         localStorage.setItem("hela_force_password_change","1");
         window.location.href="portal.html";return;
       }
-      const me=await request("/api/me",{headers:{Authorization:"Bearer "+result.token}});
+      const me=await request("/api/me",{headers:{Authorization:"Bearer "+token}});
       localStorage.setItem("hm",JSON.stringify(me));
       window.location.href="portal.html";
     }catch(err){message(error,err.message);}
@@ -51,9 +56,10 @@
         phone:$("register-phone").value.trim(),id_number:$("national-id").value.trim(),
         email:$("register-email").value.trim()||null,password
       })});
-      if(!result.token)throw new Error(result.message||"Your profile was created. Please sign in once your membership is activated.");
-      localStorage.setItem("ht",result.token);
-      const me=await request("/api/me",{headers:{Authorization:"Bearer "+result.token}});
+      const token=result.access_token||result.token;
+      if(!token)throw new Error(result.message||"The API response did not contain an access token.");
+      localStorage.setItem("ht",token);
+      const me=await request("/api/me",{headers:{Authorization:"Bearer "+token}});
       localStorage.setItem("hm",JSON.stringify(me));
       message(success,"Your member profile has been created. Redirecting to your portal…");
       setTimeout(()=>window.location.href="portal.html",900);
