@@ -1,5 +1,6 @@
 """Member deposit account endpoints."""
 from uuid import uuid4
+from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -36,6 +37,10 @@ def open_account(payload: AccountCreate, db: Session = Depends(get_db), actor: U
     account_type = payload.account_type.strip().lower()
     if account_type not in ("savings", "shares", "fixed_deposit"):
         raise HTTPException(status_code=422, detail="Unsupported account type")
+    if account_type == "fixed_deposit" and (not payload.maturity_date or payload.maturity_date <= date.today()):
+        raise HTTPException(status_code=422, detail="Fixed deposit accounts require a future maturity date")
+    if account_type != "fixed_deposit" and payload.maturity_date:
+        raise HTTPException(status_code=422, detail="Maturity date is only valid for fixed deposit accounts")
     account_branch_id = payload.branch_id or member.branch_id
     assert_branch_access(actor, account_branch_id)
     if payload.branch_id and member.branch_id and payload.branch_id != member.branch_id:
@@ -53,6 +58,7 @@ def open_account(payload: AccountCreate, db: Session = Depends(get_db), actor: U
         branch_id=account_branch_id,
         product_id=payload.product_id,
         account_type=account_type,
+        maturity_date=payload.maturity_date,
         currency=product.currency if product else "KES",
         status="active",
         balance_minor=payload.initial_deposit_minor,
