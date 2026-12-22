@@ -9,6 +9,7 @@ class Member(Base):
     __tablename__ = "members"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     member_no: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), unique=True, index=True)
     branch_id: Mapped[str | None] = mapped_column(ForeignKey("branches.id"), index=True)
     first_name: Mapped[str] = mapped_column(String(80), nullable=False)
     last_name: Mapped[str] = mapped_column(String(80), nullable=False)
