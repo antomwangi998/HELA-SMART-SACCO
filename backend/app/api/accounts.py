@@ -6,10 +6,10 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import require_roles, assert_branch_access
 from app.database import get_db
 from app.models.account import Account
+from app.models.branch import Branch
 from app.models.member import Member
 from app.models.product import Product
 from app.models.transaction import Transaction
-from uuid import uuid4
 from app.models.user import User
 from app.schemas.operations import AccountCreate, AccountOut
 from app.services.audit import record_audit
@@ -36,8 +36,12 @@ def open_account(payload: AccountCreate, db: Session = Depends(get_db), actor: U
     account_type = payload.account_type.strip().lower()
     if account_type not in ("savings", "shares", "fixed_deposit"):
         raise HTTPException(status_code=422, detail="Unsupported account type")
+    account_branch_id = payload.branch_id or member.branch_id
+    assert_branch_access(actor, account_branch_id)
     if payload.branch_id and member.branch_id and payload.branch_id != member.branch_id:
         raise HTTPException(status_code=422, detail="Account branch must match the member's registered branch")
+    if account_branch_id and not db.get(Branch, account_branch_id):
+        raise HTTPException(status_code=404, detail="Branch not found")
     if product and product.product_type != account_type:
         raise HTTPException(status_code=422, detail="Account type must match the selected product type")
     minimum_opening = product.min_opening_balance_minor if product else 0
@@ -46,7 +50,7 @@ def open_account(payload: AccountCreate, db: Session = Depends(get_db), actor: U
     account = Account(
         account_no=f"HL-{uuid4().hex[:12].upper()}",
         member_id=member.id,
-        branch_id=payload.branch_id or member.branch_id,
+        branch_id=account_branch_id,
         product_id=payload.product_id,
         account_type=account_type,
         currency=product.currency if product else "KES",
