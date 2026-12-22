@@ -163,3 +163,16 @@ class LoanScheduleOut(BaseModel):
     loan_no: str
     currency: str = "KES"
     installments: list[LoanInstallmentOut]
+
+
+from decimal import Decimal
+
+class PortalStkDeposit(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    phone: str | None = Field(default=None, min_length=9, max_length=16)
+
+class PortalLoanApply(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    term_months: int = Field(ge=1, le=60)
+    purpose: str = Field(min_length=5, max_length=240)
+    product_id: str | None = None
