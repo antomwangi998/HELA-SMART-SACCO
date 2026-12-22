@@ -44,3 +44,25 @@ def decode_access_token(token: str) -> dict | None:
         return jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
     except JWTError:
         return None
+
+
+from cryptography.fernet import Fernet, InvalidToken
+import hashlib
+import hmac
+
+
+def encrypt_pii(value: str) -> str:
+    key = settings.data_encryption_key.encode("utf-8")
+    return Fernet(key).encrypt(value.strip().encode("utf-8")).decode("utf-8")
+
+
+def decrypt_pii(value: str) -> str:
+    key = settings.data_encryption_key.encode("utf-8")
+    try:
+        return Fernet(key).decrypt(value.encode("utf-8")).decode("utf-8")
+    except (InvalidToken, ValueError) as exc:
+        raise ValueError("Unable to decrypt stored member identity data") from exc
+
+
+def hash_pii(value: str) -> str:
+    return hmac.new(settings.jwt_secret.encode("utf-8"), value.strip().casefold().encode("utf-8"), hashlib.sha256).hexdigest()
