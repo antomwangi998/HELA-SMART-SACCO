@@ -60,6 +60,8 @@ def approve_loan(db, actor, loan_id: str, approved_amount_minor: int):
         raise HTTPException(status_code=404, detail="Loan not found")
     if loan.status != "pending":
         raise HTTPException(status_code=409, detail="Only pending loan applications can be approved")
+    if loan.created_by == actor.id:
+        raise HTTPException(status_code=403, detail="A loan applicant cannot approve their own application")
     product = db.get(Product, loan.product_id) if loan.product_id else None
     if not product or not product.is_active:
         raise HTTPException(status_code=409, detail="Loan product is unavailable")
@@ -85,6 +87,8 @@ def reject_loan(db, actor, loan_id: str, reason: str):
         raise HTTPException(status_code=404, detail="Loan not found")
     if loan.status != "pending":
         raise HTTPException(status_code=409, detail="Only pending loan applications can be rejected")
+    if loan.created_by == actor.id:
+        raise HTTPException(status_code=403, detail="A loan applicant cannot reject their own application")
     loan.status = "rejected"
     loan.rejection_reason = reason.strip()
     loan.approved_by = actor.id
@@ -101,11 +105,15 @@ def disburse_loan(db, actor, loan_id: str, account_id: str):
         raise HTTPException(status_code=404, detail="Loan not found")
     if loan.status != "approved" or not loan.approved_amount_minor:
         raise HTTPException(status_code=409, detail="Only approved loans can be disbursed")
+    if loan.approved_by == actor.id:
+        raise HTTPException(status_code=403, detail="The loan approver cannot disburse the same loan")
     account = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
     if not account or account.member_id != loan.member_id:
         raise HTTPException(status_code=404, detail="Member's disbursement account not found")
     if account.status != "active" or account.account_type not in ("savings", "shares"):
         raise HTTPException(status_code=409, detail="Disbursement account must be an active savings or shares account")
+    if account.currency != "KES":
+        raise HTTPException(status_code=409, detail="Loan disbursement currency must be KES")
     key = f"loan-disburse:{loan.id}"
     existing = db.scalar(select(Transaction).where(Transaction.idempotency_key == key))
     if existing:
