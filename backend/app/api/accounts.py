@@ -3,7 +3,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.api.dependencies import require_roles
+from app.api.dependencies import require_roles, assert_branch_access
 from app.database import get_db
 from app.models.account import Account
 from app.models.member import Member
@@ -23,6 +23,7 @@ def open_account(payload: AccountCreate, db: Session = Depends(get_db), actor: U
     member = db.get(Member, payload.member_id)
     if not member or member.deleted_at or not member.is_active:
         raise HTTPException(status_code=404, detail="Active member not found")
+    assert_branch_access(actor, member.branch_id)
     if member.kyc_status != "approved":
         raise HTTPException(status_code=409, detail="Member KYC must be approved before opening an account")
     product = None
@@ -70,11 +71,14 @@ def get_account(account_id: str, db: Session = Depends(get_db), actor: User = De
     account = db.get(Account, account_id)
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
+    assert_branch_access(actor, account.branch_id)
     return account
 
 
 @router.get("/member/{member_id}", response_model=list[AccountOut])
 def list_member_accounts(member_id: str, db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
-    if not db.get(Member, member_id):
+    member = db.get(Member, member_id)
+    if not member:
         raise HTTPException(status_code=404, detail="Member not found")
+    assert_branch_access(actor, member.branch_id)
     return db.scalars(select(Account).where(Account.member_id == member_id).order_by(Account.created_at.desc())).all()
