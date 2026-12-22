@@ -5,6 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from app.api.dependencies import require_roles, assert_branch_access
 from app.core.security import encrypt_pii, hash_pii
+from app.core.phone import normalize_ke_phone
 from app.database import get_db
 from app.models.branch import Branch
 from app.models.member import Member
@@ -19,7 +20,7 @@ REVIEWERS = ("super_admin", "admin", "manager", "branch_manager")
 
 @router.post("", response_model=MemberOut, status_code=201)
 def create_member(payload: MemberCreate, db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
-    phone = payload.phone.strip()
+    phone = normalize_ke_phone(payload.phone)
     if db.scalar(select(Member).where(Member.phone == phone, Member.deleted_at.is_(None))):
         raise HTTPException(status_code=409, detail="A member with this phone number already exists")
     if payload.id_number and db.scalar(select(Member).where(Member.id_number_hash == hash_pii(payload.id_number), Member.deleted_at.is_(None))):
