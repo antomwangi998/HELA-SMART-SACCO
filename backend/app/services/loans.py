@@ -1,0 +1,162 @@
+"""Loan lifecycle rules. Rates are annual percentages and balances use minor units."""
+from decimal import Decimal, ROUND_HALF_UP
+from datetime import datetime, timedelta
+from uuid import uuid4
+from fastapi import HTTPException
+from sqlalchemy import select
+from app.models.account import Account
+from app.models.loan import Loan
+from app.models.member import Member
+from app.models.product import Product
+from app.models.transaction import Transaction
+from app.services.audit import record_audit
+
+
+def calculate_interest(principal_minor: int, annual_rate: float, months: int, method: str) -> int:
+    principal = Decimal(principal_minor)
+    annual = Decimal(str(annual_rate))
+    if annual < 0 or months < 1:
+        raise HTTPException(status_code=422, detail="Invalid loan interest configuration")
+    if method == "flat":
+        interest = principal * annual / Decimal(100) * Decimal(months) / Decimal(12)
+    elif method == "reducing_balance":
+        monthly = annual / Decimal(1200)
+        if monthly == 0:
+            return 0
+        payment = principal * monthly / (Decimal(1) - (Decimal(1) + monthly) ** Decimal(-months))
+        interest = payment * Decimal(months) - principal
+    else:
+        raise HTTPException(status_code=422, detail="Loan product interest method must be flat or reducing_balance")
+    return max(0, int(interest.quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
+
+
+def apply_for_loan(db, actor, member_id: str, product_id: str, amount_minor: int, term_months: int, purpose: str):
+    member = db.get(Member, member_id)
+    if not member or member.deleted_at or not member.is_active:
+        raise HTTPException(status_code=404, detail="Active member not found")
+    if member.kyc_status != "approved":
+        raise HTTPException(status_code=409, detail="Member KYC must be approved before applying for a loan")
+    product = db.get(Product, product_id)
+    if not product or not product.is_active or product.product_type != "loan":
+        raise HTTPException(status_code=404, detail="Active loan product not found")
+    if not product.min_loan_amount_minor <= amount_minor <= product.max_loan_amount_minor:
+        raise HTTPException(status_code=422, detail="Requested amount is outside this loan product's limits")
+    if not 1 <= term_months <= product.max_term_months:
+        raise HTTPException(status_code=422, detail="Loan term exceeds the product limit")
+    if product.interest_rate < 0 or product.interest_method not in ("flat", "reducing_balance"):
+        raise HTTPException(status_code=422, detail="Loan product interest configuration is invalid")
+    loan = Loan(loan_no=f"LN-{uuid4().hex[:12].upper()}", member_id=member.id, product_id=product.id, branch_id=member.branch_id, loan_purpose=purpose.strip(), principal_amount_minor=amount_minor, interest_rate=product.interest_rate, interest_method=product.interest_method, term_months=term_months, status="pending", created_by=actor.id)
+    db.add(loan)
+    db.flush()
+    record_audit(db, actor.id, "loan.applied", "loan", loan.id, {"loan_no": loan.loan_no, "requested_amount_minor": amount_minor})
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+def approve_loan(db, actor, loan_id: str, approved_amount_minor: int):
+    loan = db.scalar(select(Loan).where(Loan.id == loan_id).with_for_update())
+    if not loan:
+        raise HTTPException(status_code=404, detail="Loan not found")
+    if loan.status != "pending":
+        raise HTTPException(status_code=409, detail="Only pending loan applications can be approved")
+    product = db.get(Product, loan.product_id) if loan.product_id else None
+    if not product or not product.is_active:
+        raise HTTPException(status_code=409, detail="Loan product is unavailable")
+    if approved_amount_minor > loan.principal_amount_minor or approved_amount_minor < product.min_loan_amount_minor:
+        raise HTTPException(status_code=422, detail="Approved amount must be within the requested amount and product minimum")
+    interest = calculate_interest(approved_amount_minor, loan.interest_rate, loan.term_months, loan.interest_method)
+    loan.approved_amount_minor = approved_amount_minor
+    loan.outstanding_principal_minor = approved_amount_minor
+    loan.outstanding_interest_minor = interest
+    loan.status = "approved"
+    loan.approved_by = actor.id
+    loan.approved_at = datetime.utcnow()
+    loan.next_payment_date = (datetime.utcnow().date() + timedelta(days=30))
+    record_audit(db, actor.id, "loan.approved", "loan", loan.id, {"approved_amount_minor": approved_amount_minor, "interest_minor": interest, "method": loan.interest_method})
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+def reject_loan(db, actor, loan_id: str, reason: str):
+    loan = db.scalar(select(Loan).where(Loan.id == loan_id).with_for_update())
+    if not loan:
+        raise HTTPException(status_code=404, detail="Loan not found")
+    if loan.status != "pending":
+        raise HTTPException(status_code=409, detail="Only pending loan applications can be rejected")
+    loan.status = "rejected"
+    loan.rejection_reason = reason.strip()
+    loan.approved_by = actor.id
+    loan.approved_at = datetime.utcnow()
+    record_audit(db, actor.id, "loan.rejected", "loan", loan.id, {"reason": reason.strip()})
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+def disburse_loan(db, actor, loan_id: str, account_id: str):
+    loan = db.scalar(select(Loan).where(Loan.id == loan_id).with_for_update())
+    if not loan:
+        raise HTTPException(status_code=404, detail="Loan not found")
+    if loan.status != "approved" or not loan.approved_amount_minor:
+        raise HTTPException(status_code=409, detail="Only approved loans can be disbursed")
+    account = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
+    if not account or account.member_id != loan.member_id:
+        raise HTTPException(status_code=404, detail="Member's disbursement account not found")
+    if account.status != "active" or account.account_type not in ("savings", "shares"):
+        raise HTTPException(status_code=409, detail="Disbursement account must be an active savings or shares account")
+    key = f"loan-disburse:{loan.id}"
+    existing = db.scalar(select(Transaction).where(Transaction.idempotency_key == key))
+    if existing:
+        return loan
+    amount = loan.approved_amount_minor
+    account.balance_minor += amount
+    account.available_balance_minor += amount
+    tx = Transaction(transaction_ref=f"HL{uuid4().hex[:16].upper()}", account_id=account.id, transaction_type="loan_disbursement", amount_minor=amount, currency=account.currency, description=f"Loan disbursement {loan.loan_no}", loan_id=loan.id, teller_id=actor.id, branch_id=account.branch_id, channel="loan", idempotency_key=key)
+    db.add(tx)
+    loan.disbursement_account_id = account.id
+    loan.disbursed_amount_minor = amount
+    loan.disbursed_at = datetime.utcnow()
+    loan.status = "active"
+    record_audit(db, actor.id, "loan.disbursed", "loan", loan.id, {"amount_minor": amount, "account_id": account.id, "transaction_ref": tx.transaction_ref})
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+def repay_loan(db, actor, loan_id: str, account_id: str, amount_minor: int, idempotency_key: str):
+    existing = db.scalar(select(Transaction).where(Transaction.idempotency_key == idempotency_key))
+    if existing:
+        if existing.loan_id != loan_id or existing.account_id != account_id or existing.amount_minor != amount_minor or existing.transaction_type != "loan_repayment":
+            raise HTTPException(status_code=409, detail="Idempotency key was already used for a different operation")
+        return existing
+    loan = db.scalar(select(Loan).where(Loan.id == loan_id).with_for_update())
+    if not loan:
+        raise HTTPException(status_code=404, detail="Loan not found")
+    if loan.status != "active":
+        raise HTTPException(status_code=409, detail="Only active, disbursed loans can receive repayments")
+    account = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
+    if not account or account.member_id != loan.member_id or account.status != "active":
+        raise HTTPException(status_code=404, detail="Active member repayment account not found")
+    if account.available_balance_minor < amount_minor:
+        raise HTTPException(status_code=409, detail="Insufficient available balance for repayment")
+    total_due = loan.outstanding_interest_minor + loan.outstanding_principal_minor
+    if amount_minor > total_due:
+        raise HTTPException(status_code=422, detail="Repayment exceeds the outstanding loan balance")
+    interest_paid = min(amount_minor, loan.outstanding_interest_minor)
+    principal_paid = amount_minor - interest_paid
+    account.balance_minor -= amount_minor
+    account.available_balance_minor -= amount_minor
+    loan.outstanding_interest_minor -= interest_paid
+    loan.outstanding_principal_minor -= principal_paid
+    loan.total_repaid_minor += amount_minor
+    if loan.outstanding_interest_minor == 0 and loan.outstanding_principal_minor == 0:
+        loan.status = "closed"
+    ref = f"HL{uuid4().hex[:16].upper()}"
+    tx = Transaction(transaction_ref=ref, account_id=account.id, transaction_type="loan_repayment", amount_minor=amount_minor, currency=account.currency, description=f"Loan repayment {loan.loan_no}", loan_id=loan.id, teller_id=actor.id, branch_id=account.branch_id, channel="loan", idempotency_key=idempotency_key)
+    db.add(tx)
+    record_audit(db, actor.id, "loan.repayment", "loan", loan.id, {"amount_minor": amount_minor, "interest_paid_minor": interest_paid, "principal_paid_minor": principal_paid, "transaction_ref": ref})
+    db.commit()
+    db.refresh(tx)
+    return tx
