@@ -7,7 +7,8 @@ from app.database import get_db
 from app.models.account import Account
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.schemas.operations import MoneyCommand, TransferCommand, TransactionOut
+from app.schemas.operations import MoneyCommand, TransferCommand, TransactionOut, ReversalCommand
+from app.services.reversals import reverse_transaction
 from app.services.ledger import post_deposit, post_withdrawal, post_transfer
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -57,3 +58,15 @@ def account_history(account_id: str, limit: int = Query(default=50, ge=1, le=200
     _check_branch(actor, account)
     stmt = select(Transaction).where(Transaction.account_id == account_id).order_by(Transaction.posted_date.desc()).offset(offset).limit(limit)
     return db.scalars(stmt).all()
+
+
+@router.post("/{transaction_id}/reverse", response_model=TransactionOut)
+def reverse(transaction_id: str, payload: ReversalCommand, db: Session = Depends(get_db), actor: User = Depends(require_roles("super_admin", "admin", "manager", "branch_manager"))):
+    original = db.get(Transaction, transaction_id)
+    if not original:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    if original.account_id:
+        account = db.get(Account, original.account_id)
+        if account:
+            _check_branch(actor, account)
+    return reverse_transaction(db, actor, transaction_id, payload.reason)
