@@ -1,6 +1,6 @@
 """Reusable API authentication and authorization dependencies."""
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -32,6 +33,8 @@ def get_current_user(
             detail="User is unavailable",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if user.must_change_password and request.url.path != "/api/auth/change-password":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Change your temporary password before continuing")
     return user
 
 
