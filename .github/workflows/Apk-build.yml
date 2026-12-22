@@ -77,6 +77,8 @@ jobs:
         export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
         SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
         mkdir -p "$SDK_ROOT"
+        rm -rf "$SDK_ROOT/tools"
+        ln -s "$ANDROID_HOME/cmdline-tools/latest" "$SDK_ROOT/tools"
         yes | sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
 
     # 8️⃣ Accept Android SDK licenses
