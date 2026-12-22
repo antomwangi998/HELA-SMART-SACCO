@@ -6,6 +6,8 @@ from app.api.dependencies import require_roles
 from app.database import get_db
 from app.models.chart_account import ChartAccount
 from app.models.journal import JournalEntry, JournalLine
+from app.models.account import Account
+from app.models.loan import Loan
 from app.models.user import User
 
 router = APIRouter(prefix="/accounting", tags=["accounting"])
@@ -57,3 +59,34 @@ def get_journal(entry_id: str, db: Session = Depends(get_db), actor: User = Depe
     if actor.role == "accountant" and not lines:
         raise HTTPException(status_code=404, detail="Journal entry not found")
     return {"id": entry.id, "entry_no": entry.entry_no, "description": entry.description, "source_type": entry.source_type, "source_id": entry.source_id, "status": entry.status, "posted_at": entry.posted_at, "lines": lines}
+
+
+@router.get("/reconciliation/member-balances")
+def reconcile_member_balances(db: Session = Depends(get_db), actor: User = Depends(require_roles(*READERS))):
+    account_stmt = select(Account)
+    loan_stmt = select(Loan)
+    if actor.role == "accountant":
+        account_stmt = account_stmt.where(Account.branch_id == actor.branch_id)
+        loan_stmt = loan_stmt.where(Loan.branch_id == actor.branch_id)
+    member_accounts = db.scalars(account_stmt).all()
+    loans = db.scalars(loan_stmt).all()
+    savings_subledger = sum(row.balance_minor for row in member_accounts if row.account_type in ("savings", "fixed_deposit"))
+    shares_subledger = sum(row.balance_minor for row in member_accounts if row.account_type == "shares")
+    loan_subledger = sum(row.outstanding_principal_minor for row in loans if row.status == "active")
+
+    def control_balance(code: str, normal: str = "credit") -> int:
+        stmt = select(func.coalesce(func.sum(JournalLine.credit_minor), 0), func.coalesce(func.sum(JournalLine.debit_minor), 0)).join(ChartAccount, ChartAccount.id == JournalLine.chart_account_id).where(ChartAccount.code == code)
+        if actor.role == "accountant":
+            stmt = stmt.where(JournalLine.branch_id == actor.branch_id)
+        credits, debits = db.execute(stmt).one()
+        return int(credits - debits if normal == "credit" else debits - credits)
+
+    savings_gl = control_balance("2000")
+    shares_gl = control_balance("2100")
+    loans_gl = control_balance("1100", "debit")
+    checks = {
+        "member_savings": {"subledger_minor": savings_subledger, "general_ledger_minor": savings_gl, "difference_minor": savings_subledger - savings_gl},
+        "member_shares": {"subledger_minor": shares_subledger, "general_ledger_minor": shares_gl, "difference_minor": shares_subledger - shares_gl},
+        "loan_principal": {"subledger_minor": loan_subledger, "general_ledger_minor": loans_gl, "difference_minor": loan_subledger - loans_gl},
+    }
+    return {"currency": "KES", "checks": checks, "is_reconciled": all(item["difference_minor"] == 0 for item in checks.values())}
