@@ -1,37 +1,22 @@
 """HELA Smart Sacco API entry point."""
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-# Import models so SQLAlchemy metadata is populated for the bootstrap command.
 from app import models  # noqa: F401
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
+from app.api.members import router as members_router
+from app.api.accounts import router as accounts_router
+from app.api.transactions import router as transactions_router
 from app.core.config import settings
 
-app = FastAPI(
-    title=settings.app_name,
-    description="Central API for HELA Smart Sacco web and Android applications.",
-    version="1.0.0",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
-)
-
+app = FastAPI(title=settings.app_name, description="Central API for HELA Smart Sacco web and Android applications.", version="1.0.0")
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 app.include_router(health_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
-
+app.include_router(members_router, prefix="/api")
+app.include_router(accounts_router, prefix="/api")
+app.include_router(transactions_router, prefix="/api")
 
 @app.get("/", tags=["system"])
 def root() -> dict:
-    return {
-        "name": settings.app_name,
-        "status": "running",
-        "docs": "/docs",
-        "health": "/api/health",
-    }
+    return {"name": settings.app_name, "status": "running", "docs": "/docs", "health": "/api/health"}
