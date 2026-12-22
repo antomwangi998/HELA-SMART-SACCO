@@ -95,7 +95,8 @@ Deposits, withdrawals, transfers, opening funding, loan disbursements and repaym
 
 - `POST /api/transactions/deposit/{account_id}` — deposit
 - `POST /api/transactions/withdraw/{account_id}` — withdrawal with available-balance check
-- `POST /api/transactions/transfer/{source_account_id}` — internal same-currency transfer
+- `POST /api/transactions/transfer/{source_account_id}` — internal same-currency savings transfer
+- `POST /api/transactions/{transaction_id}/reverse` — manager-authorized compensating reversal with a required reason
 - `GET /api/transactions/account/{account_id}` — transaction history
 - `POST /api/loans/applications` — submit an application against an active loan product
 - `POST /api/loans/{loan_id}/approve` or `/reject` — loan decision
@@ -111,5 +112,5 @@ Authentication uses PBKDF2-SHA256 password hashes and signed JWT access tokens. 
 - PostgreSQL is intended for production; SQLite is for local development.
 - The existing Kivy `database.py` is untouched and continues to serve the mobile application's local/offline data layer.
 - Database tables are not created automatically at API startup. The trusted administrator bootstrap creates the initial tables, including audit logs. Alembic migrations must be introduced and reviewed before production schema evolution.
-- The initial double-entry ledger and verified M-Pesa STK collection flow are in place. Formal accounting policy review, month-end/year-end closing, settlement reconciliation, transaction reversals, maker-checker cash controls, document-based KYC and member self-service onboarding are still required before real-money production use.
+- The initial double-entry ledger, member/loan control-account reconciliation, verified M-Pesa STK collection flow and reason-required compensating reversals are in place. Formal accounting policy review, month-end/year-end closing, bank/M-Pesa settlement reconciliation, maker-checker cash controls, document-based KYC and member self-service onboarding are still required before real-money production use.
 - The public marketing website remains in `public-site/` and is not part of this API service.
