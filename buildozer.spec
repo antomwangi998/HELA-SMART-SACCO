@@ -10,7 +10,7 @@ source.dir      = .
 source.include_exts = py,png,jpg,kv,atlas,db,json,ttf,otf
 
 # Exclude dev/cache files
-source.exclude_dirs = tests,bin,__pycache__,.git,venv,exports,backups,logs,temp
+source.exclude_dirs = tests,bin,__pycache__,.git,venv,.venv,exports,backups,logs,temp,backend,public-site,.github,android-sdk,.buildozer
 
 # ── Version ──────────────────────────────────────────────────────────────────
 version         = 3.0.0
