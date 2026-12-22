@@ -20,7 +20,10 @@ def chart_of_accounts(db: Session = Depends(get_db), actor: User = Depends(requi
 def trial_balance(db: Session = Depends(get_db), actor: User = Depends(require_roles(*READERS))):
     debit_sum = func.coalesce(func.sum(JournalLine.debit_minor), 0)
     credit_sum = func.coalesce(func.sum(JournalLine.credit_minor), 0)
-    stmt = select(ChartAccount, debit_sum.label("debits"), credit_sum.label("credits")).outerjoin(JournalLine, JournalLine.chart_account_id == ChartAccount.id).outerjoin(JournalEntry, JournalEntry.id == JournalLine.journal_entry_id).where(ChartAccount.is_active.is_(True)).group_by(ChartAccount.id).order_by(ChartAccount.code)
+    stmt = select(ChartAccount, debit_sum.label("debits"), credit_sum.label("credits")).outerjoin(JournalLine, JournalLine.chart_account_id == ChartAccount.id).outerjoin(JournalEntry, JournalEntry.id == JournalLine.journal_entry_id).where(ChartAccount.is_active.is_(True))
+    if actor.role == "accountant":
+        stmt = stmt.where(JournalLine.branch_id == actor.branch_id)
+    stmt = stmt.group_by(ChartAccount.id).order_by(ChartAccount.code)
     result = []
     total_debits = 0
     total_credits = 0
@@ -34,7 +37,10 @@ def trial_balance(db: Session = Depends(get_db), actor: User = Depends(require_r
 
 @router.get("/journals")
 def list_journals(limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0), db: Session = Depends(get_db), actor: User = Depends(require_roles(*READERS))):
-    rows = db.scalars(select(JournalEntry).order_by(JournalEntry.posted_at.desc()).offset(offset).limit(limit)).all()
+    stmt = select(JournalEntry).order_by(JournalEntry.posted_at.desc())
+    if actor.role == "accountant":
+        stmt = stmt.where(JournalEntry.id.in_(select(JournalLine.journal_entry_id).where(JournalLine.branch_id == actor.branch_id)))
+    rows = db.scalars(stmt.offset(offset).limit(limit)).all()
     return [{"id": row.id, "entry_no": row.entry_no, "source_type": row.source_type, "source_id": row.source_id, "description": row.description, "status": row.status, "posted_at": row.posted_at} for row in rows]
 
 @router.get("/journals/{entry_id}")
@@ -43,7 +49,11 @@ def get_journal(entry_id: str, db: Session = Depends(get_db), actor: User = Depe
     if not entry:
         raise HTTPException(status_code=404, detail="Journal entry not found")
     stmt = select(JournalLine, ChartAccount).join(ChartAccount, ChartAccount.id == JournalLine.chart_account_id).where(JournalLine.journal_entry_id == entry.id).order_by(ChartAccount.code)
+    if actor.role == "accountant":
+        stmt = stmt.where(JournalLine.branch_id == actor.branch_id)
     lines = []
     for line, account in db.execute(stmt):
         lines.append({"account_code": account.code, "account_name": account.name, "debit_minor": line.debit_minor, "credit_minor": line.credit_minor, "branch_id": line.branch_id, "member_id": line.member_id, "member_account_id": line.member_account_id, "loan_id": line.loan_id, "memo": line.memo})
+    if actor.role == "accountant" and not lines:
+        raise HTTPException(status_code=404, detail="Journal entry not found")
     return {"id": entry.id, "entry_no": entry.entry_no, "description": entry.description, "source_type": entry.source_type, "source_id": entry.source_id, "status": entry.status, "posted_at": entry.posted_at, "lines": lines}
