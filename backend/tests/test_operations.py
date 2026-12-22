@@ -109,3 +109,82 @@ def test_mpesa_rejects_invalid_phone():
     with pytest.raises(HTTPException) as error:
         normalize_ke_phone("12345")
     assert error.value.status_code == 422
+
+
+from app.models.user import User
+from app.models.member import Member
+from app.models.account import Account
+from app.services.ledger import post_deposit, post_withdrawal, post_transfer
+from app.services.reversals import reverse_transaction
+
+
+def _ledger_fixture():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    db = Session(engine)
+    actor = User(username="ledger-admin", full_name="Ledger Admin", password_hash="test-hash", role="admin")
+    member = Member(member_no="HELA-TEST-001", first_name="Test", last_name="Member", phone="254712345678", kyc_status="approved")
+    db.add_all([actor, member])
+    db.flush()
+    account = Account(account_no="HL-TEST-0001", member_id=member.id, account_type="savings", currency="KES", status="active", balance_minor=0, available_balance_minor=0)
+    destination = Account(account_no="HL-TEST-0002", member_id=member.id, account_type="savings", currency="KES", status="active", balance_minor=0, available_balance_minor=0)
+    db.add_all([account, destination])
+    db.add_all([
+        ChartAccount(code="1000", name="Cash", account_type="asset", normal_balance="debit"),
+        ChartAccount(code="1010", name="Clearing", account_type="asset", normal_balance="debit"),
+        ChartAccount(code="2000", name="Member Deposits", account_type="liability", normal_balance="credit"),
+    ])
+    db.commit()
+    return engine, db, actor, account, destination
+
+
+def test_deposit_is_idempotent_and_posts_balanced_ledger():
+    engine, db, actor, account, _ = _ledger_fixture()
+    first = post_deposit(db, actor, account.id, 5000, "Test cash deposit", None, "deposit-key-0001")
+    second = post_deposit(db, actor, account.id, 5000, "Test cash deposit", None, "deposit-key-0001")
+    db.refresh(account)
+    assert first.id == second.id
+    assert account.balance_minor == 5000
+    lines = db.scalars(select(JournalLine).where(JournalLine.journal_entry_id == first.journal_entry_id)).all()
+    assert sum(line.debit_minor for line in lines) == 5000
+    assert sum(line.credit_minor for line in lines) == 5000
+    engine.dispose()
+
+
+def test_withdrawal_rejects_overdraft_and_posts_valid_withdrawal():
+    engine, db, actor, account, _ = _ledger_fixture()
+    post_deposit(db, actor, account.id, 5000, "Test cash deposit", None, "deposit-key-0002")
+    with pytest.raises(HTTPException) as error:
+        post_withdrawal(db, actor, account.id, 6000, "Too much", None, "withdraw-key-0001")
+    assert error.value.status_code == 409
+    tx = post_withdrawal(db, actor, account.id, 3000, "Valid withdrawal", None, "withdraw-key-0002")
+    db.refresh(account)
+    assert account.balance_minor == 2000
+    assert tx.journal_entry_id is not None
+    engine.dispose()
+
+
+def test_internal_transfer_moves_both_member_balances_and_journals():
+    engine, db, actor, source, destination = _ledger_fixture()
+    post_deposit(db, actor, source.id, 8000, "Funding", None, "deposit-key-0003")
+    tx = post_transfer(db, actor, source.id, destination.id, 2500, "Internal transfer", "transfer-key-0001")
+    db.refresh(source)
+    db.refresh(destination)
+    assert source.balance_minor == 5500
+    assert destination.balance_minor == 2500
+    assert tx.journal_entry_id is not None
+    engine.dispose()
+
+
+def test_deposit_reversal_restores_member_balance_and_posts_compensating_entry():
+    engine, db, actor, account, _ = _ledger_fixture()
+    original = post_deposit(db, actor, account.id, 4500, "Erroneous deposit", None, "deposit-key-0004")
+    reversal = reverse_transaction(db, actor, original.id, "Duplicate teller posting")
+    db.refresh(account)
+    db.refresh(original)
+    assert account.balance_minor == 0
+    assert original.is_reversed is True
+    assert reversal.reversal_of_id == original.id
+    lines = db.scalars(select(JournalLine).where(JournalLine.journal_entry_id == reversal.journal_entry_id)).all()
+    assert sum(line.debit_minor for line in lines) == sum(line.credit_minor for line in lines) == 4500
+    engine.dispose()
