@@ -36,6 +36,7 @@ class AccountCreate(BaseModel):
     account_type: str = Field(min_length=2, max_length=40)
     product_id: str | None = None
     branch_id: str | None = None
+    initial_deposit_minor: int = Field(default=0, ge=0, le=100_000_000_00)
 
 class AccountOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
