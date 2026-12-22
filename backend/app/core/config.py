@@ -7,10 +7,14 @@ from functools import lru_cache
 class Settings:
     def __init__(self) -> None:
         self.app_name = os.getenv("APP_NAME", "HELA Smart Sacco API")
-        self.environment = os.getenv("APP_ENV", "development")
+        self.environment = os.getenv("APP_ENV", "development").lower()
         self.database_url = self._database_url(
             os.getenv("DATABASE_URL", "sqlite:///./hela_dev.db")
         )
+        self.jwt_secret = os.getenv("JWT_SECRET", "local-development-secret-change-before-deploy")
+        if self.environment == "production" and self.jwt_secret == "local-development-secret-change-before-deploy":
+            raise RuntimeError("Set a unique JWT_SECRET environment variable in production.")
+        self.access_token_minutes = int(os.getenv("ACCESS_TOKEN_MINUTES", "30"))
         raw_origins = os.getenv(
             "CORS_ORIGINS",
             "http://localhost:3000,http://127.0.0.1:3000,https://hela.elyunolabs.com",
