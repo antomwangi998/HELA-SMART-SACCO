@@ -14,6 +14,7 @@ from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.operations import AccountCreate, AccountOut
 from app.services.audit import record_audit
+from app.services.accounting import post_journal
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 STAFF = ("super_admin", "admin", "manager", "branch_manager", "senior_teller", "teller", "accountant")
@@ -69,7 +70,15 @@ def open_account(payload: AccountCreate, db: Session = Depends(get_db), actor: U
     db.flush()
     record_audit(db, actor.id, "account.opened", "account", account.id, {"account_no": account.account_no, "member_id": member.id})
     if payload.initial_deposit_minor > 0:
-        db.add(Transaction(transaction_ref=f"HL{uuid4().hex[:16].upper()}", account_id=account.id, transaction_type="opening_deposit", amount_minor=payload.initial_deposit_minor, currency=account.currency, description="Initial account funding", teller_id=actor.id, branch_id=account.branch_id, channel="branch", idempotency_key=f"account-opening:{account.id}"))
+        opening_tx = Transaction(transaction_ref=f"HL{uuid4().hex[:16].upper()}", account_id=account.id, transaction_type="opening_deposit", amount_minor=payload.initial_deposit_minor, currency=account.currency, description="Initial account funding", teller_id=actor.id, branch_id=account.branch_id, channel="branch", idempotency_key=f"account-opening:{account.id}")
+        db.add(opening_tx)
+        db.flush()
+        control_code = "2100" if account.account_type == "shares" else "2000"
+        entry = post_journal(db, actor, "transaction", opening_tx.id, f"Initial funding for {account.account_no}", [
+            {"code": "1000", "debit_minor": payload.initial_deposit_minor, "branch_id": account.branch_id, "memo": "Initial cash received"},
+            {"code": control_code, "credit_minor": payload.initial_deposit_minor, "branch_id": account.branch_id, "member_account_id": account.id, "member_id": member.id, "memo": "Opening member funds"},
+        ])
+        opening_tx.journal_entry_id = entry.id
         record_audit(db, actor.id, "account.initial_funding", "account", account.id, {"amount_minor": payload.initial_deposit_minor})
     db.commit()
     db.refresh(account)
