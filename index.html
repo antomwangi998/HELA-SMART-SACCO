@@ -394,6 +394,20 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 
 <div class="toast" id="toast"></div>
 
+<!-- FIRST LOGIN PASSWORD CHANGE -->
+<div class="mo" id="password-mo">
+  <div class="ms">
+    <div class="ms-handle"></div>
+    <div class="ms-title">🔐 Set your password</div>
+    <div class="ms-sub">Your branch issued a temporary password. Choose a new password before continuing.</div>
+    <div class="field"><label>Temporary password</label><input id="cp-current" type="password" autocomplete="current-password" placeholder="Current temporary password"></div>
+    <div class="field"><label>New password</label><input id="cp-new" type="password" autocomplete="new-password" placeholder="At least 12 characters"></div>
+    <div class="field"><label>Confirm new password</label><input id="cp-confirm" type="password" autocomplete="new-password" placeholder="Repeat new password"></div>
+    <div id="cp-err" class="err"></div>
+    <button class="btn btn-primary" id="cp-btn" onclick="submitPasswordChange()">Update password</button>
+  </div>
+</div>
+
 <script src="api-config.js"></script>
 <script>
 const API_BASE_URL=(window.HELA_API_BASE_URL||window.location.origin).replace(/\/+$/,"");
@@ -472,9 +486,26 @@ async function doLogin(){
   try{
     const res=await api('/api/auth/login',{method:'POST',body:JSON.stringify({phone,password:pass})});
     T=res.token;localStorage.setItem('ht',T);
+    if(res.user?.must_change_password){openMo('password-mo');return;}
     await loadMe();showApp();
   }catch(e){showErr('login-err',e.message);}
   finally{btn.disabled=false;btn.textContent='Sign In';}
+}
+
+async function submitPasswordChange(){
+  clearErrors();
+  const current_password=document.getElementById('cp-current').value;
+  const new_password=document.getElementById('cp-new').value;
+  const confirm=document.getElementById('cp-confirm').value;
+  if(!current_password||new_password.length<12){showErr('cp-err','Use a new password of at least 12 characters');return;}
+  if(new_password!==confirm){showErr('cp-err','New passwords do not match');return;}
+  const btn=document.getElementById('cp-btn');btn.disabled=true;btn.textContent='Updating…';
+  try{
+    await api('/api/auth/change-password',{method:'POST',body:JSON.stringify({current_password,new_password})});
+    closeMo();toast('Password updated successfully','ok');
+    await loadMe();showApp();
+  }catch(e){showErr('cp-err',e.message);}
+  finally{btn.disabled=false;btn.textContent='Update password';}
 }
 
 // ── REGISTER ──────────────────────────────────────────────────────────────────
