@@ -14,6 +14,8 @@ ADMINS = ("super_admin", "admin", "manager")
 
 @router.post("", response_model=ProductOut, status_code=201)
 def create_product(payload: ProductCreate, db: Session = Depends(get_db), actor: User = Depends(require_roles(*ADMINS))):
+    if payload.currency.upper() != "KES":
+        raise HTTPException(status_code=422, detail="Only KES products are supported until foreign-exchange accounting is implemented")
     code = payload.product_code.upper()
     if db.scalar(select(Product).where(Product.product_code == code)):
         raise HTTPException(status_code=409, detail="Product code already exists")
