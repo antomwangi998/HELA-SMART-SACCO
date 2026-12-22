@@ -1,7 +1,7 @@
 """Financial transaction record model."""
 from datetime import date, datetime
 from uuid import uuid4
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, BigInteger, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
@@ -12,7 +12,7 @@ class Transaction(Base):
     transaction_ref: Mapped[str] = mapped_column(String(60), unique=True, index=True, nullable=False)
     account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"), index=True)
     transaction_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
-    amount_minor: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), default="KES", nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     reference_number: Mapped[str | None] = mapped_column(String(100))
