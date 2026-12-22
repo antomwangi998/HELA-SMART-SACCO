@@ -1,5 +1,6 @@
 """Password hashing and signed access-token utilities."""
 
+import base64
 import hashlib
 import hmac
 import secrets
@@ -8,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from jose import JWTError, jwt
 
 from app.core.config import settings
+from cryptography.fernet import Fernet, InvalidToken
 
 
 ALGORITHM = "HS256"
@@ -45,18 +47,23 @@ def decode_access_token(token: str) -> dict | None:
         return None
 
 
-from cryptography.fernet import Fernet, InvalidToken
+def _fernet() -> Fernet:
+    raw_key = settings.data_encryption_key.encode("utf-8")
+    try:
+        return Fernet(raw_key)
+    except (ValueError, TypeError):
+        # Render-generated secrets are arbitrary strings; derive a valid Fernet key.
+        derived_key = base64.urlsafe_b64encode(hashlib.sha256(raw_key).digest())
+        return Fernet(derived_key)
 
 
 def encrypt_pii(value: str) -> str:
-    key = settings.data_encryption_key.encode("utf-8")
-    return Fernet(key).encrypt(value.strip().encode("utf-8")).decode("utf-8")
+    return _fernet().encrypt(value.strip().encode("utf-8")).decode("utf-8")
 
 
 def decrypt_pii(value: str) -> str:
-    key = settings.data_encryption_key.encode("utf-8")
     try:
-        return Fernet(key).decrypt(value.encode("utf-8")).decode("utf-8")
+        return _fernet().decrypt(value.encode("utf-8")).decode("utf-8")
     except (InvalidToken, ValueError) as exc:
         raise ValueError("Unable to decrypt stored member identity data") from exc
 
