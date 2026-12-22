@@ -69,4 +69,9 @@ def reverse(transaction_id: str, payload: ReversalCommand, db: Session = Depends
         account = db.get(Account, original.account_id)
         if account:
             _check_branch(actor, account)
+    if original.transaction_type == "transfer_out":
+        counterpart = db.scalar(select(Transaction).where(Transaction.transaction_ref == f"{original.transaction_ref}-C"))
+        destination = db.get(Account, counterpart.account_id) if counterpart and counterpart.account_id else None
+        if destination:
+            _check_branch(actor, destination)
     return reverse_transaction(db, actor, transaction_id, payload.reason)
