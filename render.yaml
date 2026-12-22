@@ -20,7 +20,13 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         sync: false
-      - key: HELA_SETUP_TOKEN
+      - key: INITIAL_ADMIN_ENABLED
+        value: "true"
+      - key: INITIAL_ADMIN_USERNAME
+        sync: false
+      - key: INITIAL_ADMIN_NAME
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
         sync: false
       - key: ACCESS_TOKEN_MINUTES
         value: "30"
