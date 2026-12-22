@@ -33,14 +33,15 @@
       const token=result.access_token||result.token;
       if(!token)throw new Error("The API response did not contain an access token. Check that the API URL points to the HELA backend.");
       localStorage.setItem("ht",token);
-      if(result.user?.must_change_password){
-        message(success,"Your account requires a password update. Continue to the secure password-change screen.");
-        localStorage.setItem("hela_force_password_change","1");
-        window.location.href="portal.html";return;
-      }
-      const me=await request("/api/me",{headers:{Authorization:"Bearer "+token}});
+      const me=await request("/api/auth/me",{headers:{Authorization:"Bearer "+token}});
       localStorage.setItem("hm",JSON.stringify(me));
-      window.location.href="portal.html";
+      const destination=me.role==="member"?"portal.html":"admin.html";
+      if(me.must_change_password){
+        localStorage.setItem("hela_force_password_change","1");
+      }else{
+        localStorage.removeItem("hela_force_password_change");
+      }
+      window.location.href=destination;
     }catch(err){message(error,err.message);}
     finally{setBusy(button,false,"Sign in securely →");}
   });
@@ -59,12 +60,23 @@
       const token=result.access_token||result.token;
       if(!token)throw new Error(result.message||"The API response did not contain an access token.");
       localStorage.setItem("ht",token);
-      const me=await request("/api/me",{headers:{Authorization:"Bearer "+token}});
+      const me=await request("/api/auth/me",{headers:{Authorization:"Bearer "+token}});
       localStorage.setItem("hm",JSON.stringify(me));
       message(success,"Your member profile has been created. Redirecting to your portal…");
       setTimeout(()=>window.location.href="portal.html",900);
     }catch(err){message(error,err.message);}
     finally{setBusy(button,false,"Create member account →");}
   });
-  if(localStorage.getItem("ht")&&localStorage.getItem("hm"))window.location.replace("portal.html");
+  if(localStorage.getItem("ht")){
+    request("/api/auth/me",{headers:{Authorization:"Bearer "+localStorage.getItem("ht")}})
+      .then(me=>{
+        localStorage.setItem("hm",JSON.stringify(me));
+        window.location.replace(me.role==="member"?"portal.html":"admin.html");
+      })
+      .catch(()=>{
+        localStorage.removeItem("ht");
+        localStorage.removeItem("hm");
+        localStorage.removeItem("hela_force_password_change");
+      });
+  }
 })();
