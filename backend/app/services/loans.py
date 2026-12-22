@@ -119,8 +119,8 @@ def disburse_loan(db, actor, loan_id: str, account_id: str):
     account = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
     if not account or account.member_id != loan.member_id:
         raise HTTPException(status_code=404, detail="Member's disbursement account not found")
-    if account.status != "active" or account.account_type not in ("savings", "shares"):
-        raise HTTPException(status_code=409, detail="Disbursement account must be an active savings or shares account")
+    if account.status != "active" or account.account_type != "savings":
+        raise HTTPException(status_code=409, detail="Disbursement account must be an active savings account")
     if account.currency != "KES":
         raise HTTPException(status_code=409, detail="Loan disbursement currency must be KES")
     amount = loan.approved_amount_minor
