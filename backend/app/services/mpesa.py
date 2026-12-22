@@ -135,7 +135,8 @@ def query_stk_status(checkout_request_id: str) -> dict:
 
 
 def process_stk_callback(db, payload: dict) -> dict:
-    callback = payload.get("Body", {}).get("stkCallback", {})
+    body = payload.get("Body") or {}
+    callback = body.get("stkCallback") or {}
     checkout_id = callback.get("CheckoutRequestID")
     if not checkout_id:
         raise HTTPException(status_code=400, detail="Missing CheckoutRequestID in callback")
@@ -152,7 +153,8 @@ def process_stk_callback(db, payload: dict) -> dict:
         record_audit(db, payment.created_by, "mpesa.payment_failed", "mpesa_payment", payment.id, {"result_code": result_code})
         db.commit()
         return {"ResultCode": 0, "ResultDesc": "Callback received"}
-    items = callback.get("CallbackMetadata", {}).get("Item", [])
+    metadata_block = callback.get("CallbackMetadata") or {}
+    items = metadata_block.get("Item", []) or []
     metadata = {item.get("Name"): item.get("Value") for item in items if isinstance(item, dict) and item.get("Name")}
     callback_amount = metadata.get("Amount")
     callback_phone = str(metadata.get("PhoneNumber", ""))
