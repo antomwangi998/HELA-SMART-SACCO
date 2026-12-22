@@ -1,7 +1,7 @@
-"""Loan account and repayment status model."""
+"""Loan application, approval, disbursement and repayment status model."""
 from datetime import date, datetime
 from uuid import uuid4
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, Float, String
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, Float, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
@@ -25,6 +25,11 @@ class Loan(Base):
     outstanding_principal_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     outstanding_interest_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_repaid_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    disbursement_account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"))
+    approved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    disbursed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
     next_payment_date: Mapped[date | None] = mapped_column(Date)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
