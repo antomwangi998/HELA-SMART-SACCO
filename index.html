@@ -797,9 +797,33 @@ async function submitDeposit(){
   if(!phone){toast('Enter your M-Pesa number','err');return;}
   try{
     const res=await api('/api/me/stk_deposit',{method:'POST',body:JSON.stringify({amount,phone})});
-    closeMo();toast('✅ '+(res.message||'STK Push sent — check your phone!'),'ok');
-    setTimeout(()=>home(),3500);
+    closeMo();toast('📱 STK Push sent. Enter your M-Pesa PIN to confirm.','ok');
+    if(res.payment_id)waitForMpesa(res.payment_id);
   }catch(e){toast('❌ '+e.message,'err');}
+}
+
+async function waitForMpesa(paymentId){
+  for(let attempt=0;attempt<20;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,3000));
+    try{
+      const status=await api('/api/me/mpesa/'+encodeURIComponent(paymentId));
+      if(status.status==='success'){
+        toast('✅ M-Pesa payment confirmed'+(status.receipt?' · '+status.receipt:''),'ok');
+        await home();return;
+      }
+      if(status.status==='failed'){
+        toast('❌ M-Pesa payment was not completed. '+(status.message||''),'err');return;
+      }
+      if(status.status==='needs_review'){
+        toast('Payment received. HELA staff will review and update your account.','info');
+        await home();return;
+      }
+    }catch(e){
+      toast('Payment status check failed: '+e.message,'err');return;
+    }
+  }
+  toast('Payment is still pending. Check your statement again shortly.','info');
+  await home();
 }
 
 async function submitLoan(){
