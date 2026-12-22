@@ -641,12 +641,12 @@ async function loans(){
     const ls=d.loans||[];
     c.innerHTML=`<div class="section-head" style="margin-bottom:14px;">
       <div class="sh-title">💳 My Loans</div>
-      <button class="preset" style="color:var(--g)" onclick="openMo('loan-mo')">+ Apply</button></div>
+      <button class="preset" style="color:var(--g)" onclick="openLoan()">+ Apply</button></div>
       ${!ls.length
         ?`<div class="empty"><span class="empty-ic">💳</span><h3>No loans yet</h3>
            <p>You can apply for a loan anytime</p>
            <button class="btn btn-g" style="width:auto;padding:12px 28px;margin-top:20px;border-radius:12px;"
-                   onclick="openMo('loan-mo')">Apply for a Loan</button></div>`
+                   onclick="openLoan()">Apply for a Loan</button></div>`
         :ls.map(lRow).join('')}`;
   }catch(e){err_page(e.message);}
 }
