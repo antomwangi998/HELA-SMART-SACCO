@@ -10,6 +10,7 @@ from app.models.member import Member
 from app.models.product import Product
 from app.models.transaction import Transaction
 from app.services.audit import record_audit
+from app.services.accounting import post_journal
 
 
 def calculate_interest(principal_minor: int, annual_rate: float, months: int, method: str) -> int:
@@ -127,6 +128,12 @@ def disburse_loan(db, actor, loan_id: str, account_id: str):
     account.available_balance_minor += amount
     tx = Transaction(transaction_ref=f"HL{uuid4().hex[:16].upper()}", account_id=account.id, transaction_type="loan_disbursement", amount_minor=amount, currency=account.currency, description=f"Loan disbursement {loan.loan_no}", loan_id=loan.id, teller_id=actor.id, branch_id=account.branch_id, channel="loan", idempotency_key=key)
     db.add(tx)
+    db.flush()
+    entry = post_journal(db, actor, "transaction", tx.id, f"Disbursement of {loan.loan_no}", [
+        {"code": "1100", "debit_minor": amount, "branch_id": account.branch_id, "member_id": loan.member_id, "member_account_id": account.id, "loan_id": loan.id, "memo": "Loan principal receivable"},
+        {"code": "2000", "credit_minor": amount, "branch_id": account.branch_id, "member_id": loan.member_id, "member_account_id": account.id, "loan_id": loan.id, "memo": "Funds credited to member"},
+    ])
+    tx.journal_entry_id = entry.id
     loan.disbursement_account_id = account.id
     loan.disbursed_amount_minor = amount
     loan.disbursed_at = datetime.utcnow()
@@ -151,6 +158,8 @@ def repay_loan(db, actor, loan_id: str, account_id: str, amount_minor: int, idem
     account = db.scalar(select(Account).where(Account.id == account_id).with_for_update())
     if not account or account.member_id != loan.member_id or account.status != "active":
         raise HTTPException(status_code=404, detail="Active member repayment account not found")
+    if account.account_type != "savings" or account.currency != "KES":
+        raise HTTPException(status_code=409, detail="Loan repayments must come from a KES savings account")
     if account.available_balance_minor < amount_minor:
         raise HTTPException(status_code=409, detail="Insufficient available balance for repayment")
     total_due = loan.outstanding_interest_minor + loan.outstanding_principal_minor
@@ -165,9 +174,22 @@ def repay_loan(db, actor, loan_id: str, account_id: str, amount_minor: int, idem
     loan.total_repaid_minor += amount_minor
     if loan.outstanding_interest_minor == 0 and loan.outstanding_principal_minor == 0:
         loan.status = "closed"
+        loan.next_payment_date = None
+    else:
+        loan.next_payment_date = (datetime.utcnow().date() + timedelta(days=30))
     ref = f"HL{uuid4().hex[:16].upper()}"
     tx = Transaction(transaction_ref=ref, account_id=account.id, transaction_type="loan_repayment", amount_minor=amount_minor, currency=account.currency, description=f"Loan repayment {loan.loan_no}", loan_id=loan.id, teller_id=actor.id, branch_id=account.branch_id, channel="loan", idempotency_key=idempotency_key)
     db.add(tx)
+    db.flush()
+    journal_lines = [
+        {"code": "2000", "debit_minor": amount_minor, "branch_id": account.branch_id, "member_id": loan.member_id, "member_account_id": account.id, "loan_id": loan.id, "memo": "Member repayment received"},
+    ]
+    if principal_paid > 0:
+        journal_lines.append({"code": "1100", "credit_minor": principal_paid, "branch_id": account.branch_id, "member_id": loan.member_id, "member_account_id": account.id, "loan_id": loan.id, "memo": "Principal recovered"})
+    if interest_paid > 0:
+        journal_lines.append({"code": "4000", "credit_minor": interest_paid, "branch_id": account.branch_id, "member_id": loan.member_id, "member_account_id": account.id, "loan_id": loan.id, "memo": "Loan interest earned"})
+    entry = post_journal(db, actor, "transaction", tx.id, f"Repayment of {loan.loan_no}", journal_lines)
+    tx.journal_entry_id = entry.id
     record_audit(db, actor.id, "loan.repayment", "loan", loan.id, {"amount_minor": amount_minor, "interest_paid_minor": interest_paid, "principal_paid_minor": principal_paid, "transaction_ref": ref})
     db.commit()
     db.refresh(tx)
