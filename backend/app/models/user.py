@@ -24,6 +24,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(80), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(40), nullable=False, default="member", index=True)
+    branch_id: Mapped[str | None] = mapped_column(String(36), index=True)
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
     email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True)
     phone: Mapped[str | None] = mapped_column(String(30), unique=True, index=True)
