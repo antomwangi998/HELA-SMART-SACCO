@@ -375,10 +375,9 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
     <div class="field-row">
       <div class="field"><label>Term (months)</label>
         <input type="number" id="lt" placeholder="12" min="1" max="60" value="12" inputmode="numeric" oninput="calcLoan()"></div>
-      <div class="field"><label>Interest Rate</label>
-        <select id="lr" onchange="calcLoan()">
-          <option value="1.5">1.5% / month</option>
-          <option value="2.0">2.0% / month</option>
+      <div class="field"><label>Loan Product</label>
+        <select id="lp" onchange="calcLoan()">
+          <option value="">Choose a loan product</option>
         </select>
       </div>
     </div>
@@ -569,7 +568,7 @@ async function home(){
       <div class="qa-grid">
         <button class="qa" onclick="openMo('dep-mo')">
           <div class="qi" style="background:#e6f4ec">💳</div><span>Deposit</span></button>
-        <button class="qa" onclick="openMo('loan-mo')">
+        <button class="qa" onclick="openLoan()">
           <div class="qi" style="background:#fffbeb">💵</div><span>Apply Loan</span></button>
         <button class="qa" onclick="go('statement')">
           <div class="qi" style="background:#eff6ff">📄</div><span>Statement</span></button>
@@ -671,20 +670,46 @@ function lRow(l){
   </div>`;
 }
 
+async function openLoan(){
+  try{
+    const data=await api('/api/me/loan-products');
+    const products=data.products||[];
+    const select=document.getElementById('lp');
+    if(!products.length){toast('No active loan products are available. Please contact your branch.','err');return;}
+    select.innerHTML=products.map(p=>`<option value="${p.id}" data-rate="${p.interest_rate}" data-method="${p.interest_method}" data-min="${p.min_amount}" data-max="${p.max_amount}" data-term="${p.max_term_months}">${p.name} · ${p.interest_rate}% p.a. (${p.interest_method.replace('_',' ')})</option>`).join('');
+    document.getElementById('lt').max=products[0].max_term_months;
+    openMo('loan-mo');calcLoan();
+  }catch(e){toast(e.message,'err');}
+}
+
 function calcLoan(){
   const amt=parseFloat(document.getElementById('la')?.value||0);
   const term=parseInt(document.getElementById('lt')?.value||12);
-  const rate=parseFloat(document.getElementById('lr')?.value||1.5)/100;
+  const select=document.getElementById('lp');
+  const option=select?.selectedOptions?.[0];
+  const rate=parseFloat(option?.dataset.rate||0)/100;
+  const method=option?.dataset.method||'reducing_balance';
+  const min=parseFloat(option?.dataset.min||0);
+  const max=parseFloat(option?.dataset.max||0);
+  const maxTerm=parseInt(option?.dataset.term||60);
   const box=document.getElementById('lcalc');
   const sum=document.getElementById('lsum');
-  if(amt>=1000&&term>=1&&box&&sum){
-    const mo=amt*rate*Math.pow(1+rate,term)/(Math.pow(1+rate,term)-1);
-    const total=mo*term;
-    const interest=total-amt;
+  if(amt>=min&&amt<=max&&term>=1&&term<=maxTerm&&rate>=0&&box&&sum){
+    let monthly=0,total=0,interest=0;
+    if(method==='flat'){
+      interest=amt*rate*term/12;
+      monthly=(amt+interest)/term;
+      total=amt+interest;
+    }else{
+      const monthlyRate=rate/12;
+      monthly=monthlyRate===0?amt/term:amt*monthlyRate*Math.pow(1+monthlyRate,term)/(Math.pow(1+monthlyRate,term)-1);
+      total=monthly*term;interest=total-amt;
+    }
     box.style.display='block';
-    sum.innerHTML=`Monthly installment: <strong>KSh ${mo.toLocaleString('en-KE',{minimumFractionDigits:2})}</strong><br>
+    sum.innerHTML=`Estimated installment: <strong>KSh ${monthly.toLocaleString('en-KE',{minimumFractionDigits:2})}</strong><br>
       Total repayment: <strong>KSh ${total.toLocaleString('en-KE',{minimumFractionDigits:2})}</strong><br>
-      Total interest: KSh ${interest.toLocaleString('en-KE',{minimumFractionDigits:2})}`;
+      Estimated interest: KSh ${interest.toLocaleString('en-KE',{minimumFractionDigits:2})}<br>
+      Rate: ${(rate*100).toFixed(2)}% p.a. · ${method.replace('_',' ')}`;
   }else if(box){box.style.display='none';}
 }
 
@@ -781,10 +806,18 @@ async function submitLoan(){
   const amount=parseFloat(document.getElementById('la').value);
   const term=parseInt(document.getElementById('lt').value);
   const purpose=document.getElementById('lpu').value.trim();
-  if(!amount||amount<1000){toast('Minimum loan is KSh 1,000','err');return;}
-  if(!term||term<1||term>60){toast('Term must be 1–60 months','err');return;}
+  const select=document.getElementById('lp');
+  const option=select?.selectedOptions?.[0];
+  const product_id=select?.value;
+  const min=parseFloat(option?.dataset.min||0);
+  const max=parseFloat(option?.dataset.max||0);
+  const maxTerm=parseInt(option?.dataset.term||60);
+  if(!product_id){toast('Choose a loan product','err');return;}
+  if(!amount||amount<min||amount>max){toast('Amount must be between KSh '+min.toLocaleString()+' and KSh '+max.toLocaleString(),'err');return;}
+  if(!term||term<1||term>maxTerm){toast('Term must be between 1 and '+maxTerm+' months','err');return;}
+  if(purpose.length<5){toast('Please describe the loan purpose','err');return;}
   try{
-    const res=await api('/api/me/loan_apply',{method:'POST',body:JSON.stringify({amount,term_months:term,purpose})});
+    const res=await api('/api/me/loan_apply',{method:'POST',body:JSON.stringify({amount,term_months:term,purpose,product_id})});
     closeMo();toast('✅ '+res.message,'ok');
     setTimeout(()=>loans(),1800);
   }catch(e){toast('❌ '+e.message,'err');}
