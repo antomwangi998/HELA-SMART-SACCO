@@ -80,6 +80,7 @@ Only super administrators and administrators can create branches and staff accou
 
 - `GET /api/accounting/chart` — chart of accounts
 - `GET /api/accounting/trial-balance` — debit/credit totals and account balances
+- `GET /api/accounting/reconciliation/member-balances` — compare member savings, share and loan principal subledgers against their GL control accounts
 - `GET /api/accounting/journals` and `/journals/{entry_id}` — posted journal entries and their lines
 
 Deposits, withdrawals, transfers, opening funding, loan disbursements and repayments now create balanced double-entry journal records in the same database transaction as the member balance update. If required chart accounts are missing or the journal is unbalanced, the financial operation is rolled back.
