@@ -1,5 +1,6 @@
 """Money movement rules for member accounts."""
 from uuid import uuid4
+from datetime import date
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -56,6 +57,8 @@ def post_withdrawal(db, actor, account_id: str, amount_minor: int, description: 
         _assert_same_request(existing, account_id, amount_minor, "withdrawal")
         return existing
     account = _account_for_update(db, account_id)
+    if account.account_type == "fixed_deposit" and (not account.maturity_date or date.today() < account.maturity_date):
+        raise HTTPException(status_code=409, detail="Fixed deposit funds are locked until maturity")
     if account.available_balance_minor < amount_minor:
         raise HTTPException(status_code=409, detail="Insufficient available balance")
     account.balance_minor -= amount_minor
@@ -91,6 +94,8 @@ def post_transfer(db, actor, source_id: str, destination_id: str, amount_minor: 
     source, destination = accounts[source_id], accounts[destination_id]
     if source.status != "active" or destination.status != "active":
         raise HTTPException(status_code=409, detail="Both accounts must be active")
+    if source.account_type == "fixed_deposit" and (not source.maturity_date or date.today() < source.maturity_date):
+        raise HTTPException(status_code=409, detail="Fixed deposit funds are locked until maturity")
     if source.currency != destination.currency:
         raise HTTPException(status_code=409, detail="Cross-currency transfers are not supported")
     if source.available_balance_minor < amount_minor:
