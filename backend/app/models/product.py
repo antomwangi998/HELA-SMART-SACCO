@@ -1,4 +1,4 @@
-"""SACCO product catalogue model."""
+"""SACCO savings, shares and loan product catalogue."""
 from datetime import datetime
 from uuid import uuid4
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, Float
@@ -14,7 +14,10 @@ class Product(Base):
     description: Mapped[str | None] = mapped_column(Text)
     currency: Mapped[str] = mapped_column(String(3), default="KES", nullable=False)
     min_opening_balance_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    interest_rate: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
-    interest_method: Mapped[str] = mapped_column(String(40), default="daily_balance", nullable=False)
+    interest_rate: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)  # Annual percentage rate.
+    interest_method: Mapped[str] = mapped_column(String(40), default="flat", nullable=False)
+    min_loan_amount_minor: Mapped[int] = mapped_column(Integer, default=10000, nullable=False)
+    max_loan_amount_minor: Mapped[int] = mapped_column(Integer, default=100000000, nullable=False)
+    max_term_months: Mapped[int] = mapped_column(Integer, default=36, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
