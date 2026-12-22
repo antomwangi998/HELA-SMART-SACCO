@@ -568,10 +568,7 @@ function showApp(){
 function doLogout(){
   T='';ME=null;
   localStorage.removeItem('ht');localStorage.removeItem('hm');
-  document.getElementById('app').style.display='none';
-  document.getElementById('auth').style.display='flex';
-  document.getElementById('l-pass').value='';
-  clearErrors();
+  window.location.replace('login.html');
 }
 
 function go(page){
