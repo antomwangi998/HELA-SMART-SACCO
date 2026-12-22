@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#082b1b">
+<title>Member Login | HELA Smart Sacco</title>
+<meta name="description" content="Securely access your HELA Smart Sacco member account.">
+<link rel="icon" href="assets/hela-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+.auth-page{min-height:calc(100vh - 82px);display:grid;grid-template-columns:1fr 1fr;background:#eef4ef}
+.auth-intro{background:#082b1b;color:#fff;padding:clamp(35px,7vw,90px);display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.auth-intro:after{content:"";position:absolute;width:430px;height:430px;border:1px solid #ffffff20;border-radius:50%;right:-180px;bottom:-170px;box-shadow:0 0 0 45px #ffffff08,0 0 0 90px #ffffff05}
+.auth-intro .eyebrow{color:#8fcca5}.auth-intro h1{font-size:clamp(42px,5vw,66px);margin:22px 0}.auth-intro h1 em{font-style:normal;color:#62e6a0}.auth-intro p{max-width:430px;color:#b8cdbd;line-height:1.8}
+.auth-points{display:grid;gap:13px;margin-top:38px;color:#d7e9dc;font-size:13px}.auth-points span:before{content:"✓";color:#62e6a0;margin-right:12px;font-weight:700}
+.auth-panel{display:grid;place-items:center;padding:40px 22px}.auth-card{width:min(100%,470px);background:#fff;padding:clamp(25px,4vw,42px);border:1px solid #dce8de;box-shadow:0 24px 70px #082b1b12;border-radius:8px}
+.auth-card h2{font-size:30px;margin:0 0 8px}.auth-sub{font-size:13px;color:#738077;margin-bottom:26px}
+.auth-tabs{display:flex;gap:8px;padding:5px;background:#edf3ee;border-radius:5px;margin-bottom:24px}
+.auth-tabs button{flex:1;border:0;background:transparent;padding:11px;border-radius:4px;color:#66736b;font:700 12px var(--body);cursor:pointer}
+.auth-tabs button.active{background:#0d5c30;color:#fff}
+.auth-field{margin-bottom:17px}.auth-field label{display:block;font-size:10px;letter-spacing:.12em;font-weight:700;color:#627168;margin-bottom:7px;text-transform:uppercase}
+.auth-field input{width:100%;padding:13px 14px;border:1px solid #d5e0d7;border-radius:4px;font:14px var(--body);outline:none;background:#fbfdfb}
+.auth-field input:focus{border-color:#0d8b4a;box-shadow:0 0 0 3px #0d8b4a15}
+.auth-submit{width:100%;border:0;background:#0d5c30;color:white;padding:15px;border-radius:4px;font:700 13px var(--body);cursor:pointer}
+.auth-submit:disabled{opacity:.6;cursor:wait}
+.auth-error,.auth-success{display:none;padding:12px 14px;margin-bottom:16px;border-radius:4px;font-size:12px}
+.auth-error{background:#fff0ef;color:#b42318;border:1px solid #ffd6d2}.auth-success{background:#edfaf1;color:#176b38;border:1px solid #c8ebd2}
+.auth-bottom{text-align:center;color:#7b887e;font-size:11px;margin-top:20px}.auth-bottom a{color:#0d5c30;font-weight:700}
+.pw-note{font-size:11px;color:#78867c;margin-top:8px}
+@media(max-width:760px){.auth-page{grid-template-columns:1fr}.auth-intro{padding:38px 25px}.auth-intro h1{font-size:43px}.auth-points{grid-template-columns:1fr 1fr;margin-top:20px}.auth-panel{padding:28px 17px 50px}.auth-page{min-height:auto}}
+</style>
+</head>
+<body>
+<header class="site-header">
+<a class="brand" href="index.html"><img src="assets/hela-mark.svg" alt=""><span>HELA <b>SMART SACCO</b></span></a>
+<button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+<nav class="nav"><a href="index.html">Home</a><a href="features.html">Features</a><a href="about.html">About</a><a href="contact.html">Contact</a><a class="nav-cta active" href="login.html">Member Login</a></nav>
+</header>
+<main class="auth-page">
+<section class="auth-intro"><div class="eyebrow"><span></span> YOUR COOPERATIVE, CONNECTED</div><h1>Your money.<br><em>Your future.</em></h1><p>Access your HELA account to follow your savings, view statements, explore loan products and stay connected to your cooperative.</p><div class="auth-points"><span>Secure member access</span><span>Savings and statements</span><span>Loan applications</span><span>M-Pesa deposits</span></div></section>
+<section class="auth-panel"><div class="auth-card">
+<div class="eyebrow"><span></span> HELA MEMBER PORTAL</div><h2 id="form-title">Welcome back.</h2><p class="auth-sub" id="form-sub">Sign in to continue to your account.</p>
+<div class="auth-tabs"><button id="tab-login" class="active" type="button">Sign in</button><button id="tab-register" type="button">Create account</button></div>
+<div id="auth-error" class="auth-error" role="alert"></div><div id="auth-success" class="auth-success" role="status"></div>
+<form id="login-form">
+<div class="auth-field"><label for="login-phone">Phone number or username</label><input id="login-phone" autocomplete="username" required placeholder="e.g. 0712 345 678"></div>
+<div class="auth-field"><label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" required placeholder="Enter your password"></div>
+<button class="auth-submit" id="login-submit">Sign in securely <span>→</span></button>
+</form>
+<form id="register-form" hidden>
+<div class="auth-field"><label for="first-name">First name</label><input id="first-name" autocomplete="given-name" required></div>
+<div class="auth-field"><label for="last-name">Last name</label><input id="last-name" autocomplete="family-name" required></div>
+<div class="auth-field"><label for="register-phone">M-Pesa phone number</label><input id="register-phone" type="tel" autocomplete="tel" required placeholder="07XX XXX XXX"></div>
+<div class="auth-field"><label for="national-id">National ID number</label><input id="national-id" required inputmode="numeric"></div>
+<div class="auth-field"><label for="register-email">Email address (optional)</label><input id="register-email" type="email" autocomplete="email"></div>
+<div class="auth-field"><label for="register-password">Create password</label><input id="register-password" type="password" minlength="12" autocomplete="new-password" required><div class="pw-note">Use at least 12 characters.</div></div>
+<div class="auth-field"><label for="confirm-password">Confirm password</label><input id="confirm-password" type="password" minlength="12" autocomplete="new-password" required></div>
+<button class="auth-submit" id="register-submit">Create member account →</button>
+<p class="pw-note">Registration creates a pending member profile. Branch KYC verification is required before SACCO services become available.</p>
+</form>
+<div class="auth-bottom"><a href="index.html">← Back to HELA website</a><p style="margin-top:10px">Need help? Contact your SACCO branch.</p></div>
+</div></section></main>
+<footer class="footer"><div class="wrap footer-bottom"><span>© <span data-year></span> HELA Smart Sacco.</span><span>By <a href="https://elyunolabs.com/">Elyuno Labs</a></span></div></footer>
+<script src="assets/js/site.js"></script><script src="api-config.js"></script><script src="assets/js/auth.js"></script>
+</body></html>
