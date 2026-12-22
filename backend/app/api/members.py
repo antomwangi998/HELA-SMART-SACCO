@@ -3,7 +3,8 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
-from app.api.dependencies import get_current_user, require_roles
+from app.api.dependencies import require_roles
+from app.core.security import encrypt_pii, hash_pii
 from app.database import get_db
 from app.models.branch import Branch
 from app.models.member import Member
@@ -21,7 +22,7 @@ def create_member(payload: MemberCreate, db: Session = Depends(get_db), actor: U
     phone = payload.phone.strip()
     if db.scalar(select(Member).where(Member.phone == phone, Member.deleted_at.is_(None))):
         raise HTTPException(status_code=409, detail="A member with this phone number already exists")
-    if payload.id_number and db.scalar(select(Member).where(Member.id_number == payload.id_number, Member.deleted_at.is_(None))):
+    if payload.id_number and db.scalar(select(Member).where(Member.id_number_hash == hash_pii(payload.id_number), Member.deleted_at.is_(None))):
         raise HTTPException(status_code=409, detail="A member with this ID number already exists")
     if payload.branch_id and not db.get(Branch, payload.branch_id):
         raise HTTPException(status_code=404, detail="Branch not found")
@@ -31,7 +32,9 @@ def create_member(payload: MemberCreate, db: Session = Depends(get_db), actor: U
         first_name=payload.first_name.strip(),
         last_name=payload.last_name.strip(),
         other_names=payload.other_names,
-        id_number=payload.id_number,
+        id_number=None,
+        id_number_hash=hash_pii(payload.id_number) if payload.id_number else None,
+        id_number_encrypted=encrypt_pii(payload.id_number) if payload.id_number else None,
         phone=phone,
         email=payload.email.lower().strip() if payload.email else None,
         date_of_birth=payload.date_of_birth,
