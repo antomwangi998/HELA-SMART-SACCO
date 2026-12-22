@@ -75,6 +75,9 @@ class TransactionOut(BaseModel):
     description: str | None
     reference_number: str | None
     channel: str
+    journal_entry_id: str | None = None
+    is_reversed: bool = False
+    reversal_of_id: str | None = None
     posted_date: datetime
 
 
@@ -115,6 +118,7 @@ class LoanOut(BaseModel):
     outstanding_principal_minor: int
     outstanding_interest_minor: int
     total_repaid_minor: int
+    next_payment_date: date | None = None
     created_at: datetime
 
 
