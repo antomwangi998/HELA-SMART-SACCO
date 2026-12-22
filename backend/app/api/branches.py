@@ -29,6 +29,8 @@ def create_branch(payload: BranchCreate, db: Session = Depends(get_db), actor: U
 @router.get("", response_model=list[BranchOut])
 def list_branches(db: Session = Depends(get_db), actor: User = Depends(require_roles("super_admin", "admin", "manager", "branch_manager", "auditor"))):
     stmt = select(Branch).order_by(Branch.name)
+    if actor.role == "branch_manager":
+        stmt = stmt.where(Branch.id == actor.branch_id)
     return db.scalars(stmt).all()
 
 @router.post("/{branch_id}/deactivate", response_model=BranchOut)
