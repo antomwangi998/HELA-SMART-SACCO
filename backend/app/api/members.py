@@ -1,0 +1,101 @@
+"""Member onboarding, search and KYC review endpoints."""
+from uuid import uuid4
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+from app.api.dependencies import get_current_user, require_roles
+from app.database import get_db
+from app.models.branch import Branch
+from app.models.member import Member
+from app.models.user import User
+from app.schemas.operations import MemberCreate, MemberOut
+from app.services.audit import record_audit
+
+router = APIRouter(prefix="/members", tags=["members"])
+STAFF = ("super_admin", "admin", "manager", "branch_manager", "field_officer", "auditor", "senior_teller", "teller", "accountant", "senior_loans_officer", "loans_officer", "credit_analyst")
+REVIEWERS = ("super_admin", "admin", "manager", "branch_manager", "auditor")
+
+
+@router.post("", response_model=MemberOut, status_code=201)
+def create_member(payload: MemberCreate, db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
+    phone = payload.phone.strip()
+    if db.scalar(select(Member).where(Member.phone == phone, Member.deleted_at.is_(None))):
+        raise HTTPException(status_code=409, detail="A member with this phone number already exists")
+    if payload.id_number and db.scalar(select(Member).where(Member.id_number == payload.id_number, Member.deleted_at.is_(None))):
+        raise HTTPException(status_code=409, detail="A member with this ID number already exists")
+    if payload.branch_id and not db.get(Branch, payload.branch_id):
+        raise HTTPException(status_code=404, detail="Branch not found")
+    member = Member(
+        member_no=f"HELA-{uuid4().hex[:10].upper()}",
+        branch_id=payload.branch_id,
+        first_name=payload.first_name.strip(),
+        last_name=payload.last_name.strip(),
+        other_names=payload.other_names,
+        id_number=payload.id_number,
+        phone=phone,
+        email=payload.email.lower().strip() if payload.email else None,
+        date_of_birth=payload.date_of_birth,
+        gender=payload.gender,
+        county=payload.county,
+        occupation=payload.occupation,
+        employer=payload.employer,
+        created_by=actor.id,
+        kyc_status="pending",
+    )
+    db.add(member)
+    db.flush()
+    record_audit(db, actor.id, "member.created", "member", member.id, {"member_no": member.member_no})
+    db.commit()
+    db.refresh(member)
+    return member
+
+
+@router.get("", response_model=list[MemberOut])
+def list_members(q: str | None = Query(default=None, max_length=100), status_filter: str | None = Query(default=None, alias="status"), limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0), db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
+    stmt = select(Member).where(Member.deleted_at.is_(None))
+    if q:
+        term = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Member.member_no.ilike(term), Member.first_name.ilike(term), Member.last_name.ilike(term), Member.phone.ilike(term)))
+    if status_filter:
+        stmt = stmt.where(Member.kyc_status == status_filter)
+    return db.scalars(stmt.order_by(Member.created_at.desc()).offset(offset).limit(limit)).all()
+
+
+@router.get("/{member_id}", response_model=MemberOut)
+def get_member(member_id: str, db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
+    member = db.get(Member, member_id)
+    if not member or member.deleted_at:
+        raise HTTPException(status_code=404, detail="Member not found")
+    return member
+
+
+@router.post("/{member_id}/kyc/approve", response_model=MemberOut)
+def approve_member_kyc(member_id: str, db: Session = Depends(get_db), actor: User = Depends(require_roles(*REVIEWERS))):
+    member = db.get(Member, member_id)
+    if not member or member.deleted_at:
+        raise HTTPException(status_code=404, detail="Member not found")
+    if member.kyc_status == "approved":
+        return member
+    if member.kyc_status == "rejected":
+        raise HTTPException(status_code=409, detail="Rejected KYC must be resubmitted before approval")
+    member.kyc_status = "approved"
+    member.kyc_score = max(member.kyc_score, 100)
+    record_audit(db, actor.id, "member.kyc_approved", "member", member.id)
+    db.commit()
+    db.refresh(member)
+    return member
+
+
+@router.post("/{member_id}/kyc/reject", response_model=MemberOut)
+def reject_member_kyc(member_id: str, reason: str = Query(min_length=5, max_length=240), db: Session = Depends(get_db), actor: User = Depends(require_roles(*REVIEWERS))):
+    member = db.get(Member, member_id)
+    if not member or member.deleted_at:
+        raise HTTPException(status_code=404, detail="Member not found")
+    if member.kyc_status == "approved":
+        raise HTTPException(status_code=409, detail="Approved KYC cannot be rejected through this endpoint")
+    member.kyc_status = "rejected"
+    member.notes = (member.notes + "\n" if member.notes else "") + f"KYC rejected: {reason.strip()}"
+    record_audit(db, actor.id, "member.kyc_rejected", "member", member.id, {"reason": reason.strip()})
+    db.commit()
+    db.refresh(member)
+    return member
