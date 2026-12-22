@@ -22,11 +22,13 @@ After installing dependencies and setting the intended `DATABASE_URL`, run from 
     python scripts/create_admin.py
     python scripts/seed_chart_of_accounts.py
 
-The first script prompts for a username, full name and password of at least 12 characters. It creates only the first super administrator and refuses to create another if one already exists. The second script idempotently installs the default chart of accounts required before posting any financial transactions. Never expose either script as a public endpoint.
+The first script prompts for a username, full name and password of at least 12 characters. It creates only the first super administrator and refuses to create another if one already exists. The second script idempotently installs the default chart of accounts required before posting any financial transactions. Run both from the Render Shell after the API and PostgreSQL database are connected. Never expose either script as a public endpoint.
 
 ## Render deployment
 
-Create a Render Web Service connected to this repository:
+The repository includes a root `render.yaml` Blueprint for the API. Create a managed PostgreSQL database in Render first, then create the Blueprint service from this repository. Set the service `DATABASE_URL` to the database Internal Database URL and `CORS_ORIGINS` to the exact Vercel portal origin(s). Render generates the JWT, PII encryption and PII hash secrets. The API derives a valid Fernet key from the generated encryption secret; keep that secret permanently backed up.
+
+If configuring manually, create a Render Web Service connected to this repository:
 
 - Root Directory: `backend`
 - Runtime: Python
@@ -80,7 +82,7 @@ Only super administrators and administrators can create branches and staff accou
 - `GET /api/me/mpesa/{payment_id}` — check a member-owned STK request
 - `POST /api/me/loan_apply` — submit a loan application
 
-Self-registration creates a pending-KYC profile only. Members cannot open accounts, deposit, or apply for loans until staff approve KYC and open the appropriate account. The Vercel portal reads its API origin from root `api-config.js`; set `window.HELA_API_BASE_URL` to the deployed Render API URL when that service is created.
+Self-registration creates a pending-KYC profile only. Members cannot open accounts, deposit, or apply for loans until staff approve KYC and open the appropriate account. The Vercel portal reads its API origin from root `api-config.js`; set `window.HELA_API_BASE_URL` to the deployed Render API URL after the service is created.
 
 ### Members and accounts
 
