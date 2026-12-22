@@ -8,8 +8,6 @@ on:
 env:
   ANDROID_HOME: ${{ github.workspace }}/android-sdk
   ANDROID_SDK_ROOT: ${{ github.workspace }}/android-sdk
-  JAVA_HOME: /usr/lib/jvm/java-17-temurin
-  PATH: ${{ github.workspace }}/android-sdk/cmdline-tools/latest/bin:$PATH:$PATH
 
 jobs:
   build-apk:
@@ -19,7 +17,7 @@ jobs:
     steps:
     # 1️⃣ Checkout code
     - name: Checkout code
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
 
     # 2️⃣ Cache buildozer global directory
     - name: Cache buildozer global directory
@@ -73,6 +71,8 @@ jobs:
         unzip cmdline-tools.zip -d $ANDROID_HOME
         mkdir -p $ANDROID_HOME/cmdline-tools/latest
         mv $ANDROID_HOME/cmdline-tools/* $ANDROID_HOME/cmdline-tools/latest/
+        echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
         yes | sdkmanager --sdk_root=$ANDROID_HOME "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;25.2.9519653"
 
     # 8️⃣ Accept Android SDK licenses
