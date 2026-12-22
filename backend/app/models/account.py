@@ -1,7 +1,7 @@
 """Member deposit and share account model."""
 from datetime import date, datetime
 from uuid import uuid4
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, BigInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
@@ -15,9 +15,9 @@ class Account(Base):
     account_type: Mapped[str] = mapped_column(String(40), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), default="KES", nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="active", nullable=False)
-    balance_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    available_balance_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    blocked_amount_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    balance_minor: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    available_balance_minor: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    blocked_amount_minor: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     opening_date: Mapped[date] = mapped_column(Date, default=date.today, nullable=False)
     mobile_banking_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
