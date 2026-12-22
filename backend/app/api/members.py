@@ -13,8 +13,8 @@ from app.schemas.operations import MemberCreate, MemberOut
 from app.services.audit import record_audit
 
 router = APIRouter(prefix="/members", tags=["members"])
-STAFF = ("super_admin", "admin", "manager", "branch_manager", "field_officer", "auditor", "senior_teller", "teller", "accountant", "senior_loans_officer", "loans_officer", "credit_analyst")
-REVIEWERS = ("super_admin", "admin", "manager", "branch_manager", "auditor")
+STAFF = ("super_admin", "admin", "manager", "branch_manager", "field_officer", "senior_teller", "teller", "accountant", "senior_loans_officer", "loans_officer", "credit_analyst")
+REVIEWERS = ("super_admin", "admin", "manager", "branch_manager")
 
 
 @router.post("", response_model=MemberOut, status_code=201)
