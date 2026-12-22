@@ -10,7 +10,7 @@ from app.core.security import create_access_token, verify_password, hash_passwor
 from app.database import get_db
 from app.models.member import Member
 from app.models.user import User
-from app.schemas.auth import LoginRequest, RegisterRequest, RegisterResponse, TokenResponse, UserResponse
+from app.schemas.auth import LoginRequest, RegisterRequest, RegisterResponse, TokenResponse, UserResponse, ChangePasswordRequest
 from app.services.audit import record_audit
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -72,3 +72,18 @@ def register_member(payload: RegisterRequest, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserResponse)
 def current_user(user: User = Depends(get_current_user)):
     return user
+
+
+@router.post("/change-password")
+def change_password(payload: ChangePasswordRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if verify_password(payload.new_password, user.password_hash):
+        raise HTTPException(status_code=422, detail="Choose a password different from the current password")
+    user.password_hash = hash_password(payload.new_password)
+    user.must_change_password = False
+    user.failed_attempts = 0
+    user.locked_until = None
+    record_audit(db, user.id, "auth.password_changed", "user", user.id, {})
+    db.commit()
+    return {"message": "Password updated successfully"}
