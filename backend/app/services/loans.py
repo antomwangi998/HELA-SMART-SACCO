@@ -103,6 +103,12 @@ def disburse_loan(db, actor, loan_id: str, account_id: str):
     loan = db.scalar(select(Loan).where(Loan.id == loan_id).with_for_update())
     if not loan:
         raise HTTPException(status_code=404, detail="Loan not found")
+    key = f"loan-disburse:{loan.id}"
+    existing = db.scalar(select(Transaction).where(Transaction.idempotency_key == key))
+    if existing:
+        if existing.account_id != account_id or existing.amount_minor != loan.approved_amount_minor:
+            raise HTTPException(status_code=409, detail="Loan disbursement was already posted to a different account")
+        return loan
     if loan.status != "approved" or not loan.approved_amount_minor:
         raise HTTPException(status_code=409, detail="Only approved loans can be disbursed")
     if loan.approved_by == actor.id:
@@ -114,10 +120,6 @@ def disburse_loan(db, actor, loan_id: str, account_id: str):
         raise HTTPException(status_code=409, detail="Disbursement account must be an active savings or shares account")
     if account.currency != "KES":
         raise HTTPException(status_code=409, detail="Loan disbursement currency must be KES")
-    key = f"loan-disburse:{loan.id}"
-    existing = db.scalar(select(Transaction).where(Transaction.idempotency_key == key))
-    if existing:
-        return loan
     amount = loan.approved_amount_minor
     account.balance_minor += amount
     account.available_balance_minor += amount
