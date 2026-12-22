@@ -1,12 +1,17 @@
 """Member deposit and share account model."""
 from datetime import date, datetime
 from uuid import uuid4
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, BigInteger, String
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, BigInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
 class Account(Base):
     __tablename__ = "accounts"
+    __table_args__ = (
+        CheckConstraint("balance_minor >= 0", name="ck_account_balance_nonnegative"),
+        CheckConstraint("available_balance_minor >= 0 AND available_balance_minor <= balance_minor", name="ck_account_available_balance_valid"),
+        CheckConstraint("blocked_amount_minor >= 0", name="ck_account_blocked_nonnegative"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     account_no: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
     member_id: Mapped[str] = mapped_column(ForeignKey("members.id"), index=True, nullable=False)
