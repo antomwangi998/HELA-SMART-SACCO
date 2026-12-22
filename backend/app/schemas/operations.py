@@ -1,6 +1,6 @@
 """Validated request and response schemas for core SACCO operations."""
 from datetime import date, datetime
-from pydantic import BaseModel, ConfigDict, Field, EmailStr
+from pydantic import BaseModel, ConfigDict, Field
 
 class MemberCreate(BaseModel):
     first_name: str = Field(min_length=1, max_length=80)
@@ -56,7 +56,7 @@ class MoneyCommand(BaseModel):
     amount_minor: int = Field(gt=0, le=100_000_000_00)
     description: str | None = Field(default=None, max_length=240)
     reference_number: str | None = Field(default=None, max_length=100)
-    idempotency_key: str = Field(min_length=8, max_length=100)
+    idempotency_key: str = Field(min_length=8, max_length=90)
 
 class TransferCommand(MoneyCommand):
     destination_account_id: str
