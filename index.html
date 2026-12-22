@@ -298,7 +298,7 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
       <div class="field">
         <label>Password</label>
         <div class="pw-wrap">
-          <input type="password" id="r-pass" placeholder="Minimum 6 characters" oninput="checkStrength(this)">
+          <input type="password" id="r-pass" placeholder="Minimum 12 characters" oninput="checkStrength(this)">
           <button class="pw-toggle" onclick="togglePw('r-pass',this)" tabindex="-1">👁</button>
         </div>
         <div class="strength" id="strength-bar"></div>
@@ -395,12 +395,14 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 
 <div class="toast" id="toast"></div>
 
+<script src="api-config.js"></script>
 <script>
+const API_BASE_URL=(window.HELA_API_BASE_URL||window.location.origin).replace(/\/+$/,"");
 let T=localStorage.getItem('ht')||'';
 let ME=JSON.parse(localStorage.getItem('hm')||'null');
 
 async function api(path,opts={}){
-  const r=await fetch(window.location.origin+path,{
+  const r=await fetch(API_BASE_URL+path,{
     headers:{'Content-Type':'application/json',...(T?{'Authorization':'Bearer '+T}:{})},
     ...opts
   });
@@ -489,7 +491,7 @@ async function doRegister(){
   if(!first||!last){showErr('reg-err','Please enter your full name');return;}
   if(!phone){showErr('reg-err','Phone number is required');return;}
   if(!id_num){showErr('reg-err','National ID number is required');return;}
-  if(!pass||pass.length<6){showErr('reg-err','Password must be at least 6 characters');return;}
+  if(!pass||pass.length<12){showErr('reg-err','Password must be at least 12 characters');return;}
   if(pass!==pass2){showErr('reg-err','Passwords do not match');return;}
   const btn=document.getElementById('reg-btn');
   btn.disabled=true;btn.textContent='Creating account…';
