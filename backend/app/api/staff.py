@@ -15,8 +15,8 @@ router = APIRouter(prefix="/staff", tags=["staff"])
 
 @router.post("", response_model=UserResponse, status_code=201)
 def create_staff(payload: StaffCreate, db: Session = Depends(get_db), actor: User = Depends(require_roles("super_admin", "admin"))):
-    if payload.role not in HELA_ROLES:
-        raise HTTPException(status_code=422, detail="Unsupported HELA staff role")
+    if payload.role not in HELA_ROLES or payload.role == "member":
+        raise HTTPException(status_code=422, detail="Unsupported staff role; member login linking is handled separately")
     if payload.role == "super_admin" and actor.role != "super_admin":
         raise HTTPException(status_code=403, detail="Only a super administrator can create another super administrator")
     if db.scalar(select(User).where(User.username == payload.username.strip())):
