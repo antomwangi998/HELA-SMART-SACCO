@@ -25,7 +25,7 @@ def test_core_routes_are_registered():
         "/api/branches", "/api/products", "/api/staff",
         "/api/accounting/chart", "/api/accounting/trial-balance", "/api/accounting/journals", "/api/accounting/reconciliation/member-balances",
         "/api/payments/mpesa/stk-push", "/api/payments/mpesa/callback",
-        "/api/auth/register", "/api/me", "/api/me/statement", "/api/me/loans", "/api/me/investments", "/api/me/stk_deposit", "/api/me/loan_apply",
+        "/api/auth/register", "/api/me", "/api/me/statement", "/api/me/loans", "/api/me/investments", "/api/me/loan-products", "/api/me/stk_deposit", "/api/me/loan_apply",
     ]
     for path in expected:
         assert path in paths
@@ -279,7 +279,7 @@ def test_member_self_registration_phone_login_and_kyc_gate():
         assert dashboard.status_code == 200
         assert dashboard.json()["kyc_status"] == "pending"
         assert dashboard.json()["balance"] == 0
-        assert client.get("/api/me/statement", headers=headers).json() == []
+        assert client.get("/api/me/statement", headers=headers).json()["transactions"] == []
         blocked = client.post("/api/me/loan_apply", headers=headers, json={"amount": 1000, "term_months": 6, "purpose": "Emergency expenses"})
         assert blocked.status_code == 403
     finally:
