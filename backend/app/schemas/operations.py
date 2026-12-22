@@ -36,6 +36,7 @@ class AccountCreate(BaseModel):
     account_type: str = Field(min_length=2, max_length=40)
     product_id: str | None = None
     branch_id: str | None = None
+    maturity_date: date | None = None
     initial_deposit_minor: int = Field(default=0, ge=0, le=100_000_000_00)
 
 class AccountOut(BaseModel):
@@ -52,6 +53,7 @@ class AccountOut(BaseModel):
     available_balance_minor: int
     blocked_amount_minor: int
     opening_date: date
+    maturity_date: date | None
 
 class MoneyCommand(BaseModel):
     amount_minor: int = Field(gt=0, le=100_000_000_00)
