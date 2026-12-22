@@ -12,6 +12,7 @@ from app.api.branches import router as branches_router
 from app.api.products import router as products_router
 from app.api.staff import router as staff_router
 from app.api.accounting import router as accounting_router
+from app.api.mpesa import router as mpesa_router
 from app.core.config import settings
 
 app = FastAPI(title=settings.app_name, description="Central API for HELA Smart Sacco web and Android applications.", version="1.0.0")
@@ -26,6 +27,7 @@ app.include_router(branches_router, prefix="/api")
 app.include_router(products_router, prefix="/api")
 app.include_router(staff_router, prefix="/api")
 app.include_router(accounting_router, prefix="/api")
+app.include_router(mpesa_router, prefix="/api")
 
 @app.get("/", tags=["system"])
 def root() -> dict:
