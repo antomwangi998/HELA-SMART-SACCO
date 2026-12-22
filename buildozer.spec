@@ -49,7 +49,7 @@ android.allow_backup = True
 # NDK / SDK versions (buildozer auto-downloads these)
 android.ndk     = 25b
 android.sdk     = 33
-android.build_tools_version = 33.0.2
+android.skip_update = True
 android.ndk_api = 24
 
 # Accept SDK licences automatically in CI
