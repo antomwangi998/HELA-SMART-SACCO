@@ -35,7 +35,7 @@ The APK build intentionally excludes the FastAPI backend and public website from
 ## Deployment plan
 
 - **Render:** deploy the API as a Python Web Service with Root Directory `backend`; use managed PostgreSQL and production secrets.
-- **Vercel:** keep the existing web portal deployment separate and configure it to call the Render API URL.
+- **Vercel:** keep the existing web portal deployment separate; set `window.HELA_API_BASE_URL` in `api-config.js` to the Render API URL and allow the Vercel origin in backend `CORS_ORIGINS`.
 - **Android:** use the same API for authenticated online operations, retaining local SQLite for offline functionality.
 - **Public website:** keep `public-site/` independent from the API and portal.
 
