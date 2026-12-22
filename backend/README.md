@@ -1,96 +1,99 @@
 # HELA Smart Sacco API
 
-The independent FastAPI backend serves both the Vercel web portal and the Kivy Android application. The legacy mobile app and public marketing site remain separate.
+The independent FastAPI backend serves the Vercel web portal and the Kivy Android application. The existing mobile application and public marketing site remain separate.
 
 ## Local development
 
-Run these commands from the backend/ directory:
+Run from the `backend/` directory:
 
     python -m venv .venv
     source .venv/bin/activate
     pip install -r requirements.txt
     uvicorn app.main:app --reload
 
-On Windows, activate with .venv\\Scripts\\activate.
+On Windows, activate with `.venv\\Scripts\\activate`.
 
-The API runs at http://127.0.0.1:8000; interactive docs are at /docs. Without DATABASE_URL, local development uses SQLite at backend/hela_dev.db.
+The API runs at `http://127.0.0.1:8000`; interactive docs are at `/docs`. Without `DATABASE_URL`, local development uses SQLite at `backend/hela_dev.db`.
 
 ## First administrator
 
-After installing dependencies and setting the intended DATABASE_URL, run this from the backend/ directory:
+After installing dependencies and setting the intended `DATABASE_URL`, run from `backend/`:
 
     python scripts/create_admin.py
 
-The script prompts for a username, full name, and a password of at least 12 characters. It creates only the first super administrator and refuses to create another if one already exists. Do not expose this script as a public API endpoint.
+The script prompts for a username, full name and password of at least 12 characters. It creates only the first super administrator and refuses to create another if one already exists. Never expose this script as a public endpoint.
 
 ## Render deployment
 
 Create a Render Web Service connected to this repository:
 
-- Root Directory: backend
+- Root Directory: `backend`
 - Runtime: Python
-- Build Command: pip install -r requirements.txt
-- Start Command: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+- Build Command: `pip install -r requirements.txt`
+- Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 
-Create a managed PostgreSQL database and configure these Web Service environment variables:
+Create a managed PostgreSQL database and configure:
 
-- APP_ENV=production
-- DATABASE_URL: the PostgreSQL Internal Database URL
-- JWT_SECRET: a long, random secret generated specifically for this deployment
-- CORS_ORIGINS: comma-separated exact origins for the Vercel portal and custom frontend domain
-- ACCESS_TOKEN_MINUTES=30 (optional; default is 30)
+- `APP_ENV=production`
+- `DATABASE_URL`: PostgreSQL Internal Database URL
+- `JWT_SECRET`: unique long random secret
+- `DATA_ENCRYPTION_KEY`: unique Fernet key generated for this environment
+- `PII_HASH_SECRET`: separate unique random secret for member ID duplicate lookup
+- `CORS_ORIGINS`: comma-separated exact origins for the Vercel portal and custom frontend domain
+- `ACCESS_TOKEN_MINUTES=30` (optional)
 
-The API refuses to start in production if the development JWT secret is still being used. Never commit production database URLs, passwords, JWT secrets, or API keys.
+Generate a Fernet key with:
 
-## Initial endpoints
+    python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+
+The API refuses to start in production if the JWT, encryption or PII hash secrets are not explicitly configured. Back up these secrets securely: losing the encryption key means encrypted member ID values cannot be recovered. Never commit production secrets or database URLs.
+
+## Current API
+
+### System and authentication
+
+- `GET /` — API service information
+- `GET /api/health` — application health
+- `GET /api/health/database` — database connectivity
+- `POST /api/auth/login` — issue a bearer access token
+- `GET /api/auth/me` — authenticated user's profile
 
 ### Setup and administration
 
-- `POST /api/branches` — create a branch
-- `GET /api/branches` — list branches
-- `POST /api/products` — configure savings, shares, fixed-deposit or loan products
-- `GET /api/products` — list active products
-- `POST /api/staff` — create a staff/member login with an assigned HELA role
-- `GET /api/staff` — list staff accounts
+- `POST /api/branches` and `GET /api/branches` — create and list branches
+- `POST /api/products` and `GET /api/products` — configure and list savings, shares, fixed-deposit and loan products
+- `POST /api/staff` and `GET /api/staff` — create and list staff accounts
 - `POST /api/staff/{user_id}/deactivate` — deactivate a staff login
 
-Branch-scoped roles are assigned a branch when their login is created. Their member, account, transaction and loan queries are restricted to that branch. Only super administrators and administrators can create branches and staff accounts.
+Only super administrators and administrators can create branches and staff accounts. Branch-scoped roles must be assigned to a branch; their member, account, transaction and loan queries are restricted to that branch.
 
-### Member operations
+### Members and accounts
 
 - `POST /api/members` — staff member onboarding; national ID is encrypted at rest and indexed through a keyed hash
 - `GET /api/members` and `GET /api/members/{member_id}` — member search and detail
-- `POST /api/members/{member_id}/kyc/approve` and `/kyc/reject` — reviewer KYC decision
+- `POST /api/members/{member_id}/kyc/approve` and `/kyc/reject` — authorized KYC decision
 - `POST /api/accounts` — open a savings, shares or fixed-deposit account after KYC approval
 - `GET /api/accounts/{account_id}` and `/member/{member_id}` — account inquiry
 
 ### Financial operations
 
-- `POST /api/transactions/deposit/{account_id}` — post deposit
-- `POST /api/transactions/withdraw/{account_id}` — post withdrawal with available-balance check
+- `POST /api/transactions/deposit/{account_id}` — deposit
+- `POST /api/transactions/withdraw/{account_id}` — withdrawal with available-balance check
 - `POST /api/transactions/transfer/{source_account_id}` — internal same-currency transfer
 - `GET /api/transactions/account/{account_id}` — transaction history
-- `POST /api/loans/applications` — submit a loan application against an active loan product
+- `POST /api/loans/applications` — submit an application against an active loan product
 - `POST /api/loans/{loan_id}/approve` or `/reject` — loan decision
 - `POST /api/loans/{loan_id}/disburse` — credit the member's deposit account
 - `POST /api/loans/{loan_id}/repay` — collect repayment, applying interest first and then principal
 
-All money amounts are sent as integer minor units: KES 100.00 is `10000`. Each financial write requires an idempotency key to protect against duplicate submissions. Product interest rates are annual percentages; the first supported methods are flat and reducing-balance amortization. KYC approval is currently an authorized staff decision; document capture and a full verification workflow remain to be added.
+All money amounts are integer minor units: KES 100.00 is `10000`. Financial writes require idempotency keys. Product interest rates are annual percentages; supported loan methods are flat and reducing-balance amortization. Loan approval and disbursement use maker-checker separation. KYC approval is currently an authorized staff decision; document capture and full verification remain to be implemented.
 
-## Initial endpoints
+Authentication uses PBKDF2-SHA256 password hashes and signed JWT access tokens. Five consecutive incorrect passwords trigger a 15-minute account lock. Public registration is disabled.
 
-- GET / — API service information
-- GET /api/health — application health
-- GET /api/health/database — database connectivity check
-- POST /api/auth/login — issue a bearer access token
-- GET /api/auth/me — return the authenticated user's profile
+## Important implementation boundaries
 
-Authentication currently uses PBKDF2-SHA256 password hashes and signed JWT access tokens. Five consecutive incorrect passwords trigger a 15-minute account lock. Public registration is intentionally disabled until member/staff onboarding rules and authorization workflows are implemented.
-
-## Architecture notes
-
-- The backend is the central API for web and Android clients.
-- PostgreSQL is the intended production database; SQLite is for local development only.
-- The existing Kivy database.py remains untouched and continues to serve the mobile application's current offline/local data layer.
-- Database tables are not created automatically at API startup. The trusted first-administrator bootstrap creates the initial core tables (users, branches, members, products, accounts, loans, and transactions); schema migrations will be introduced before production schema changes.
-- The public marketing website remains in public-site/ and is not part of this API service.
+- PostgreSQL is intended for production; SQLite is for local development.
+- The existing Kivy `database.py` is untouched and continues to serve the mobile application's local/offline data layer.
+- Database tables are not created automatically at API startup. The trusted administrator bootstrap creates the initial tables, including audit logs. Alembic migrations must be introduced and reviewed before production schema evolution.
+- The current transaction layer updates member account balances and records an audit trail. A full double-entry general ledger, reconciliation, M-Pesa settlement integration, document-based KYC and member self-service onboarding are still required before real-money production use.
+- The public marketing website remains in `public-site/` and is not part of this API service.
