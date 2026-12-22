@@ -473,31 +473,41 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(saved)document.getElementById('l-phone').value=saved;
   document.getElementById('l-phone').addEventListener('change',e=>localStorage.setItem('hlp',e.target.value));
   if(!T){window.location.replace('login.html');return;}
-  if(localStorage.getItem('hela_force_password_change')==='1'){
-    ME=ME||{name:'HELA Member'};
-    document.getElementById('auth').style.display='none';
-    document.getElementById('app').style.display='flex';
-    document.getElementById('tb-name').textContent=ME.name||'HELA Member';
-    document.getElementById('tb-sub').textContent='Secure account setup';
-    openMo('password-mo');
-    return;
-  }
-  if(!ME){window.location.replace('login.html');return;}
-  loadMe().then(()=>showApp()).catch(()=>doLogout());
+  api('/api/auth/me').then(user=>{
+    localStorage.setItem('hm',JSON.stringify(user));
+    if(user.role!=='member'){window.location.replace('admin.html');return;}
+    ME=user;
+    if(user.must_change_password||localStorage.getItem('hela_force_password_change')==='1'){
+      document.getElementById('auth').style.display='none';
+      document.getElementById('app').style.display='flex';
+      document.getElementById('tb-name').textContent=user.full_name||user.username||'HELA Member';
+      document.getElementById('tb-sub').textContent='Secure account setup';
+      openMo('password-mo');
+      return;
+    }
+    loadMe().then(()=>showApp()).catch(()=>doLogout());
+  }).catch(()=>doLogout());
 });
 
 async function doLogin(){
   clearErrors();
-  const phone=document.getElementById('l-phone').value.trim();
+  const identifier=document.getElementById('l-phone').value.trim();
   const pass=document.getElementById('l-pass').value;
-  if(!phone){showErr('login-err','Please enter your phone number');return;}
+  if(!identifier){showErr('login-err','Please enter your username or phone number');return;}
   if(!pass){showErr('login-err','Please enter your password');return;}
   const btn=document.getElementById('login-btn');
   btn.disabled=true;btn.textContent='Signing in…';
   try{
-    const res=await api('/api/auth/login',{method:'POST',body:JSON.stringify({phone,password:pass})});
-    T=res.token;localStorage.setItem('ht',T);
-    if(res.user?.must_change_password){openMo('password-mo');return;}
+    const digits=identifier.replace(/\\D/g,'');
+    const isPhone=/^[+\\d\\s()-]+$/.test(identifier)&&digits.length>=9;
+    const credentials=isPhone?{phone:identifier,password:pass}:{username:identifier,password:pass};
+    const res=await api('/api/auth/login',{method:'POST',body:JSON.stringify(credentials)});
+    T=res.access_token||res.token;localStorage.setItem('ht',T);
+    const user=await api('/api/auth/me');
+    ME=user;localStorage.setItem('hm',JSON.stringify(user));
+    if(user.role!=='member'){if(user.must_change_password)localStorage.setItem('hela_force_password_change','1');window.location.replace('admin.html');return;}
+    if(user.must_change_password){localStorage.setItem('hela_force_password_change','1');openMo('password-mo');return;}
+    localStorage.removeItem('hela_force_password_change');
     await loadMe();showApp();
   }catch(e){showErr('login-err',e.message);}
   finally{btn.disabled=false;btn.textContent='Sign In';}
