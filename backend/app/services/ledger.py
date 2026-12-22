@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models.account import Account
 from app.models.transaction import Transaction
 from app.services.audit import record_audit
+from app.services.accounting import post_journal
 
 
 def _account_for_update(db, account_id: str) -> Account:
@@ -38,6 +39,13 @@ def post_deposit(db, actor, account_id: str, amount_minor: int, description: str
     account.available_balance_minor += amount_minor
     tx = Transaction(transaction_ref=f"HL{uuid4().hex[:16].upper()}", account_id=account.id, transaction_type="deposit", amount_minor=amount_minor, currency=account.currency, description=description or "Cash deposit", reference_number=reference, teller_id=actor.id, branch_id=account.branch_id, channel=channel, idempotency_key=key)
     db.add(tx)
+    db.flush()
+    control_code = "2100" if account.account_type == "shares" else "2000"
+    entry = post_journal(db, actor, "transaction", tx.id, f"Deposit to {account.account_no}", [
+        {"code": "1000", "debit_minor": amount_minor, "branch_id": account.branch_id, "memo": "Cash received"},
+        {"code": control_code, "credit_minor": amount_minor, "branch_id": account.branch_id, "member_account_id": account.id, "member_id": account.member_id, "memo": "Member funds"},
+    ])
+    tx.journal_entry_id = entry.id
     record_audit(db, actor.id, "account.deposit", "account", account.id, {"amount_minor": amount_minor, "transaction_ref": tx.transaction_ref})
     try:
         db.commit()
@@ -65,6 +73,13 @@ def post_withdrawal(db, actor, account_id: str, amount_minor: int, description: 
     account.available_balance_minor -= amount_minor
     tx = Transaction(transaction_ref=f"HL{uuid4().hex[:16].upper()}", account_id=account.id, transaction_type="withdrawal", amount_minor=amount_minor, currency=account.currency, description=description or "Cash withdrawal", reference_number=reference, teller_id=actor.id, branch_id=account.branch_id, channel=channel, idempotency_key=key)
     db.add(tx)
+    db.flush()
+    control_code = "2100" if account.account_type == "shares" else "2000"
+    entry = post_journal(db, actor, "transaction", tx.id, f"Withdrawal from {account.account_no}", [
+        {"code": control_code, "debit_minor": amount_minor, "branch_id": account.branch_id, "member_account_id": account.id, "member_id": account.member_id, "memo": "Member funds withdrawn"},
+        {"code": "1000", "credit_minor": amount_minor, "branch_id": account.branch_id, "memo": "Cash paid"},
+    ])
+    tx.journal_entry_id = entry.id
     record_audit(db, actor.id, "account.withdrawal", "account", account.id, {"amount_minor": amount_minor, "transaction_ref": tx.transaction_ref})
     try:
         db.commit()
@@ -94,6 +109,8 @@ def post_transfer(db, actor, source_id: str, destination_id: str, amount_minor: 
     source, destination = accounts[source_id], accounts[destination_id]
     if source.status != "active" or destination.status != "active":
         raise HTTPException(status_code=409, detail="Both accounts must be active")
+    if source.account_type != "savings" or destination.account_type != "savings":
+        raise HTTPException(status_code=409, detail="Internal transfers are currently supported between savings accounts only")
     if source.account_type == "fixed_deposit" and (not source.maturity_date or date.today() < source.maturity_date):
         raise HTTPException(status_code=409, detail="Fixed deposit funds are locked until maturity")
     if source.currency != destination.currency:
@@ -108,6 +125,13 @@ def post_transfer(db, actor, source_id: str, destination_id: str, amount_minor: 
     debit = Transaction(transaction_ref=ref, account_id=source.id, transaction_type="transfer_out", amount_minor=amount_minor, currency=source.currency, description=description or f"Transfer to {destination.account_no}", teller_id=actor.id, branch_id=source.branch_id, channel="internal", idempotency_key=key)
     credit = Transaction(transaction_ref=f"{ref}-C", account_id=destination.id, transaction_type="transfer_in", amount_minor=amount_minor, currency=destination.currency, description=description or f"Transfer from {source.account_no}", teller_id=actor.id, branch_id=destination.branch_id, channel="internal", idempotency_key=None)
     db.add_all([debit, credit])
+    db.flush()
+    entry = post_journal(db, actor, "transaction", debit.id, f"Transfer from {source.account_no} to {destination.account_no}", [
+        {"code": "2000", "debit_minor": amount_minor, "branch_id": source.branch_id, "member_account_id": source.id, "member_id": source.member_id, "memo": "Source member deposit"},
+        {"code": "2000", "credit_minor": amount_minor, "branch_id": destination.branch_id, "member_account_id": destination.id, "member_id": destination.member_id, "memo": "Destination member deposit"},
+    ])
+    debit.journal_entry_id = entry.id
+    credit.journal_entry_id = entry.id
     record_audit(db, actor.id, "account.transfer", "account", source.id, {"destination_account_id": destination.id, "amount_minor": amount_minor, "transaction_ref": ref})
     try:
         db.commit()
