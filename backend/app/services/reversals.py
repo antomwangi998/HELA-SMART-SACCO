@@ -104,7 +104,10 @@ def reverse_transaction(db, actor, transaction_id: str, reason: str) -> Transact
                 raise HTTPException(status_code=409, detail="Loan installment allocation is inconsistent")
             installment.principal_paid_minor -= allocation.principal_paid_minor
             installment.interest_paid_minor -= allocation.interest_paid_minor
-            installment.status = "pending" if installment.principal_paid_minor == 0 and installment.interest_paid_minor == 0 else "partial"
+            if installment.principal_paid_minor == 0 and installment.interest_paid_minor == 0:
+                installment.status = "overdue" if installment.due_date < datetime.utcnow().date() else "pending"
+            else:
+                installment.status = "overdue" if installment.due_date < datetime.utcnow().date() else "partial"
             allocation.is_reversed = True
         account.balance_minor += original.amount_minor
         account.available_balance_minor += original.amount_minor
