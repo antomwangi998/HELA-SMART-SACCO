@@ -26,6 +26,7 @@ fullscreen      = 0
 
 # ── Android specifics ────────────────────────────────────────────────────────
 android.minapi          = 24
+android.api             = 33
 android.targetapi       = 33
 android.archs           = arm64-v8a, armeabi-v7a
 
@@ -48,7 +49,6 @@ android.allow_backup = True
 
 # NDK / SDK versions (buildozer auto-downloads these)
 android.ndk     = 25b
-android.sdk     = 33
 android.skip_update = True
 android.ndk_api = 24
 
