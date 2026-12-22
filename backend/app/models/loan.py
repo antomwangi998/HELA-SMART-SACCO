@@ -26,6 +26,7 @@ class Loan(Base):
     outstanding_interest_minor: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     total_repaid_minor: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     disbursement_account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"))
+    disbursement_attempt: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     approved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     disbursed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
