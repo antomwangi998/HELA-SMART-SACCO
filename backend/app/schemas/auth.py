@@ -29,6 +29,7 @@ class UserResponse(BaseModel):
     email: str | None = None
     phone: str | None = None
     is_active: bool
+    must_change_password: bool = False
     branch_id: str | None = None
 
 class TokenResponse(BaseModel):
@@ -44,3 +45,8 @@ class RegisterResponse(BaseModel):
     member_no: str
     message: str
     user: UserResponse
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
