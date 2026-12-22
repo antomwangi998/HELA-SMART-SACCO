@@ -176,3 +176,7 @@ class PortalLoanApply(BaseModel):
     term_months: int = Field(ge=1, le=60)
     purpose: str = Field(min_length=5, max_length=240)
     product_id: str | None = None
+
+
+class MemberPortalAccessCreate(BaseModel):
+    temporary_password: str = Field(min_length=12, max_length=128)
