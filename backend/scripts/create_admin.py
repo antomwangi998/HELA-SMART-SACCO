@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import select
 
+import app.models  # noqa: F401 - register every model with SQLAlchemy metadata
 from app.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models.user import User
