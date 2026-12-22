@@ -8,6 +8,8 @@ from app.database import get_db
 from app.models.account import Account
 from app.models.member import Member
 from app.models.product import Product
+from app.models.transaction import Transaction
+from uuid import uuid4
 from app.models.user import User
 from app.schemas.operations import AccountCreate, AccountOut
 from app.services.audit import record_audit
@@ -23,6 +25,7 @@ def open_account(payload: AccountCreate, db: Session = Depends(get_db), actor: U
         raise HTTPException(status_code=404, detail="Active member not found")
     if member.kyc_status != "approved":
         raise HTTPException(status_code=409, detail="Member KYC must be approved before opening an account")
+    product = None
     if payload.product_id:
         product = db.get(Product, payload.product_id)
         if not product or not product.is_active:
@@ -34,21 +37,29 @@ def open_account(payload: AccountCreate, db: Session = Depends(get_db), actor: U
         raise HTTPException(status_code=422, detail="Unsupported account type")
     if payload.branch_id and member.branch_id and payload.branch_id != member.branch_id:
         raise HTTPException(status_code=422, detail="Account branch must match the member's registered branch")
+    if product and product.product_type != account_type:
+        raise HTTPException(status_code=422, detail="Account type must match the selected product type")
+    minimum_opening = product.min_opening_balance_minor if product else 0
+    if payload.initial_deposit_minor < minimum_opening:
+        raise HTTPException(status_code=422, detail=f"Initial deposit must be at least {minimum_opening} minor units")
     account = Account(
         account_no=f"HL-{uuid4().hex[:12].upper()}",
         member_id=member.id,
         branch_id=payload.branch_id or member.branch_id,
         product_id=payload.product_id,
         account_type=account_type,
-        currency="KES",
+        currency=product.currency if product else "KES",
         status="active",
-        balance_minor=0,
-        available_balance_minor=0,
+        balance_minor=payload.initial_deposit_minor,
+        available_balance_minor=payload.initial_deposit_minor,
         created_by=actor.id,
     )
     db.add(account)
     db.flush()
     record_audit(db, actor.id, "account.opened", "account", account.id, {"account_no": account.account_no, "member_id": member.id})
+    if payload.initial_deposit_minor > 0:
+        db.add(Transaction(transaction_ref=f"HL{uuid4().hex[:16].upper()}", account_id=account.id, transaction_type="opening_deposit", amount_minor=payload.initial_deposit_minor, currency=account.currency, description="Initial account funding", teller_id=actor.id, branch_id=account.branch_id, channel="branch", idempotency_key=f"account-opening:{account.id}"))
+        record_audit(db, actor.id, "account.initial_funding", "account", account.id, {"amount_minor": payload.initial_deposit_minor})
     db.commit()
     db.refresh(account)
     return account
