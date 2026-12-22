@@ -220,8 +220,10 @@ def repay_loan(db, actor, loan_id: str, account_id: str, amount_minor: int, idem
         raise HTTPException(status_code=404, detail="Active member repayment account not found")
     if account.account_type != "savings" or account.currency != "KES":
         raise HTTPException(status_code=409, detail="Loan repayments must come from a KES savings account")
-    if account.available_balance_minor < amount_minor:
-        raise HTTPException(status_code=409, detail="Insufficient available balance for repayment")
+    product = db.get(Product, account.product_id) if account.product_id else None
+    minimum_balance = product.min_opening_balance_minor if product else 0
+    if account.available_balance_minor - amount_minor < minimum_balance:
+        raise HTTPException(status_code=409, detail="Repayment would breach the savings product minimum balance")
     total_due = loan.outstanding_interest_minor + loan.outstanding_principal_minor
     if amount_minor > total_due:
         raise HTTPException(status_code=422, detail="Repayment exceeds the outstanding loan balance")
