@@ -63,7 +63,7 @@ def list_members(q: str | None = Query(default=None, max_length=100), status_fil
     stmt = select(Member).where(Member.deleted_at.is_(None))
     if q:
         term = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Member.member_no.ilike(term), Member.first_name.ilike(term), Member.last_name.ilike(term), Member.phone.ilike(term)))
+        stmt = stmt.where(or_(Member.member_no.ilike(term), Member.first_name.ilike(term), Member.last_name.ilike(term), (Member.first_name + " " + Member.last_name).ilike(term), Member.phone.ilike(term)))
     if actor.role in {"branch_manager", "senior_loans_officer", "loans_officer", "senior_teller", "teller", "accountant", "field_officer", "credit_analyst", "agent"}:
         stmt = stmt.where(Member.branch_id == actor.branch_id)
     if status_filter:
