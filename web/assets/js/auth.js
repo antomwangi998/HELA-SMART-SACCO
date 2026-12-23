@@ -26,8 +26,8 @@
     const button=$("login-submit");setBusy(button,true,"Sign in securely →");
     try{
       const identifier=$("login-phone").value.trim();
-      const digits=identifier.replace(/\\D/g,"");
-      const isPhone=/^[+\\d\\s()-]+$/.test(identifier)&&digits.length>=9;
+      const digits=identifier.replace(/\D/g,"");
+      const isPhone=/^[+\d\s()-]+$/.test(identifier)&&digits.length>=9;
       const credentials=isPhone?{phone:identifier,password:$("login-password").value}:{username:identifier,password:$("login-password").value};
       const result=await request("/api/auth/login",{method:"POST",body:JSON.stringify(credentials)});
       const token=result.access_token||result.token;
