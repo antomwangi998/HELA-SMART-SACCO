@@ -107,6 +107,8 @@ class LoanOut(BaseModel):
     id: str
     loan_no: str
     member_id: str
+    member_name: str | None = None
+    member_no: str | None = None
     product_id: str | None
     principal_amount_minor: int
     approved_amount_minor: int | None

@@ -35,7 +35,15 @@ def list_loans(status_filter: str | None = Query(default=None, alias="status"), 
         stmt = stmt.where(Loan.branch_id == actor.branch_id)
     if member_id:
         stmt = stmt.where(Loan.member_id == member_id)
-    return db.scalars(stmt.order_by(Loan.created_at.desc()).offset(offset).limit(limit)).all()
+    loans = db.scalars(stmt.order_by(Loan.created_at.desc()).offset(offset).limit(limit)).all()
+    # One extra query for all the names on this page.
+    members = {m.id: m for m in db.scalars(select(Member).where(Member.id.in_({loan.member_id for loan in loans})))}
+    for loan in loans:
+        member = members.get(loan.member_id)
+        if member:
+            loan.member_name = f"{member.first_name} {member.last_name}"
+            loan.member_no = member.member_no
+    return loans
 
 
 @router.get("/{loan_id}", response_model=LoanOut)
