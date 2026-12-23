@@ -33,7 +33,7 @@ def get_current_user(
             detail="User is unavailable",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if user.must_change_password and request.url.path != "/api/auth/change-password":
+    if user.must_change_password and request.url.path not in {"/api/auth/me", "/api/auth/change-password"}:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Change your temporary password before continuing")
     return user
 
