@@ -5,7 +5,7 @@ HELA is a Kenyan SACCO management platform with an Android/Kivy client, a web po
 ## Repository layout
 
 - `backend/` — central FastAPI API, authentication, domain models, financial operations, general ledger, M-Pesa integration and database setup scripts.
-- `public-site/` — independent static public website for HELA.
+- `web/` — independent static public website for HELA.
 - Root Python modules — existing Kivy Android application. These are being retained while mobile features are connected to the central API.
 - `index.html` — existing web portal entry point used by the current Vercel deployment.
 - `.github/workflows/` — backend checks and Android APK build automation.
@@ -37,7 +37,7 @@ The APK build intentionally excludes the FastAPI backend and public website from
 - **Render:** deploy the API as a Python Web Service with Root Directory `backend`; use managed PostgreSQL and production secrets.
 - **Vercel:** keep the existing web portal deployment separate; set `window.HELA_API_BASE_URL` in `api-config.js` to the Render API URL and allow the Vercel origin in backend `CORS_ORIGINS`.
 - **Android:** use the same API for authenticated online operations, retaining local SQLite for offline functionality.
-- **Public website:** keep `public-site/` independent from the API and portal.
+- **Public website:** keep `web/` independent from the API and portal.
 
 ## Financial safety
 

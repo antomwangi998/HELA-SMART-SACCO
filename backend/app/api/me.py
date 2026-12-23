@@ -76,10 +76,13 @@ def member_statement(limit: int = Query(default=50, ge=1, le=200), offset: int =
     if user.role != "member":
         raise HTTPException(status_code=403, detail="Member portal access only")
     member = _member_for_user(db, user)
-    stmt = select(Transaction, Account).join(Account, Account.id == Transaction.account_id).where(Account.member_id == member.id).order_by(desc(Transaction.posted_date)).offset(offset).limit(limit)
+    # Walk newest to oldest from each account's current balance, undoing one
+    # transaction at a time. Starts at the newest row so later pages stay correct.
+    stmt = select(Transaction, Account).join(Account, Account.id == Transaction.account_id).where(Account.member_id == member.id).order_by(desc(Transaction.posted_date), desc(Transaction.id))
     rows = db.execute(stmt).all()
+    running: dict[str, int] = {}
     result = []
-    for tx, account in rows:
+    for position, (tx, account) in enumerate(rows[:offset + limit]):
         if tx.transaction_type in ("deposit", "opening_deposit", "transfer_in", "loan_disbursement"):
             is_credit = True
         elif tx.transaction_type in ("withdrawal", "transfer_out", "loan_repayment"):
@@ -89,11 +92,15 @@ def member_statement(limit: int = Query(default=50, ge=1, le=200), offset: int =
             is_credit = bool(original and original.transaction_type in ("withdrawal", "transfer_out", "loan_repayment"))
         else:
             is_credit = False
+        balance_after = running.get(account.id, account.balance_minor)
+        running[account.id] = balance_after - (tx.amount_minor if is_credit else -tx.amount_minor)
+        if position < offset:
+            continue
         result.append({
             "id": tx.id,
             "type": "deposit" if is_credit else "withdrawal",
             "amount": float(Decimal(tx.amount_minor) / 100),
-            "balance": float(Decimal(account.balance_minor) / 100),
+            "balance": float(Decimal(balance_after) / 100),
             "date": tx.posted_date.isoformat(),
             "channel": tx.channel,
             "description": tx.description or tx.transaction_type.replace("_", " ").title(),

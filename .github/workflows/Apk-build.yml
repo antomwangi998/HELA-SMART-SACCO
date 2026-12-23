@@ -12,6 +12,9 @@ env:
 jobs:
   build-apk:
     runs-on: ubuntu-latest  # GitHub-hosted runner with tar preinstalled
+    defaults:
+      run:
+        working-directory: mobile
     timeout-minutes: 90
 
     steps:
@@ -24,7 +27,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ~/.buildozer
-        key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+        key: buildozer-${{ runner.os }}-${{ hashFiles('mobile/buildozer.spec') }}
         restore-keys: |
           buildozer-${{ runner.os }}-
 
@@ -107,7 +110,7 @@ jobs:
       id: find_apk
       run: |
         APK=$(find . -name "*.apk" | head -1)
-        echo "apk_path=$APK" >> $GITHUB_OUTPUT
+        echo "apk_path=mobile/${APK#./}" >> $GITHUB_OUTPUT
         echo "Found APK: $APK"
         ls -lh $APK
 
@@ -125,7 +128,7 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: build-log
-        path: build.log
+        path: mobile/build.log
         retention-days: 7
 
     # 1️⃣3️⃣ Create Release on version tag
