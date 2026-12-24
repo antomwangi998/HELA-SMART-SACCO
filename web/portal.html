@@ -742,8 +742,26 @@ function lRow(l){
     <div class="lrow"><span class="ll">Outstanding</span><span class="lv" style="color:var(--r)">KSh ${out}</span></div>
     <div class="lrow"><span class="ll">Monthly installment</span><span class="lv">KSh ${ins}</span></div>
     <div class="lrow"><span class="ll">Next due date</span><span class="lv">${l.next_due||'—'}</span></div>
-    ${l.purpose?`<div class="lrow"><span class="ll">Purpose</span><span class="lv">${l.purpose}</span></div>`:''}
+    ${l.purpose?`<div class="lrow"><span class="ll">Purpose</span><span class="lv">${escHtml(l.purpose)}</span></div>`:''}
+    ${l.status!=='pending'&&l.status!=='rejected'?`<button class="preset" style="color:var(--g);margin-top:10px" onclick="toggleSchedule(this,'${l.id}')">View schedule</button><div hidden></div>`:''}
   </div>`;
+}
+
+async function toggleSchedule(btn,id){
+  const box=btn.nextElementSibling;
+  if(!box.hidden){box.hidden=true;btn.textContent='View schedule';return;}
+  btn.disabled=true;
+  try{
+    const {installments}=await api(`/api/me/loans/${id}/schedule`);
+    const today=new Date().toLocaleDateString('en-CA');
+    const money=n=>'KSh '+n.toLocaleString('en-KE',{minimumFractionDigits:2});
+    box.innerHTML=installments.length?installments.map(i=>{
+      const state=i.status==='paid'?'Paid':i.due_date<today?'Overdue':i.paid>0?'Part paid':'Upcoming';
+      return `<div class="lrow"><span class="ll">${i.number}. ${i.due_date}<br>${state}${state==='Part paid'||(state==='Overdue'&&i.paid>0)?' · paid '+money(i.paid):''}</span><span class="lv"${state==='Overdue'?' style="color:var(--r)"':''}>${money(i.amount)}</span></div>`;
+    }).join(''):'<div class="ll">No schedule yet.</div>';
+    box.hidden=false;btn.textContent='Hide schedule';
+  }catch(e){toast(e.message,'err');}
+  finally{btn.disabled=false;}
 }
 
 async function openLoan(){
