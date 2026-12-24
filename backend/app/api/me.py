@@ -118,6 +118,25 @@ def member_loans(db: Session = Depends(get_db), user: User = Depends(get_current
     return {"loans": [_loan_summary(db, loan) for loan in loans]}
 
 
+@router.get("/loans/{loan_id}/schedule")
+def member_loan_schedule(loan_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    if user.role != "member":
+        raise HTTPException(status_code=403, detail="Member portal access only")
+    member = _member_for_user(db, user)
+    loan = db.get(Loan, loan_id)
+    # Same answer for a missing loan and someone else's loan.
+    if not loan or loan.member_id != member.id:
+        raise HTTPException(status_code=404, detail="Loan not found")
+    installments = db.scalars(select(LoanInstallment).where(LoanInstallment.loan_id == loan.id).order_by(LoanInstallment.installment_no)).all()
+    return {"installments": [{
+        "number": item.installment_no,
+        "due_date": item.due_date.isoformat(),
+        "amount": (item.principal_due_minor + item.interest_due_minor) / 100,
+        "paid": (item.principal_paid_minor + item.interest_paid_minor) / 100,
+        "status": item.status,
+    } for item in installments]}
+
+
 @router.get("/investments")
 def member_investments(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if user.role != "member":
