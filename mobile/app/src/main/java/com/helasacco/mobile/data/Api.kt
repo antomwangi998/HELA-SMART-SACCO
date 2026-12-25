@@ -325,5 +325,11 @@ interface HelaApi {
     @POST("api/accounts/{id}/{action}") suspend fun accountStatus(@Path("id") id: String, @Path("action") action: String, @Body body: Map<String, String>): Account
     @POST("api/members/{id}/{action}") suspend fun memberStatus(@Path("id") id: String, @Path("action") action: String): Member
     @POST("api/loans/process-overdue") suspend fun processOverdue(): Map<String, Any?>
+    @GET("api/staff") suspend fun staff(): List<User>
+    @POST("api/staff") suspend fun createStaff(@Body body: Map<String, String>): User
+    @POST("api/staff/{id}/{action}") suspend fun staffStatus(@Path("id") id: String, @Path("action") action: String): User
+    @POST("api/members/{id}/portal-access") suspend fun portalAccess(@Path("id") id: String, @Body body: Map<String, String>): Map<String, Any?>
+    @GET("api/transactions/account/{id}") suspend fun accountHistory(@Path("id") id: String): List<PostedTransaction>
+    @POST("api/transactions/{id}/reverse") suspend fun reverse(@Path("id") id: String, @Body body: Map<String, String>): PostedTransaction
     @GET("api/accounting/trial-balance") suspend fun trialBalance(): TrialBalance
 }

@@ -149,6 +149,7 @@ private fun MemberDesk(viewModel: AppViewModel) {
                                 dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
                             )
                         }
+                        if (viewModel.canReviewKyc && member.kycStatus == "approved") PortalAccessButton(viewModel, member)
                         if (viewModel.canUseTeller && member.kycStatus == "approved") {
                             HelaSecondaryButton(onClick = { openTarget = member }) { Text("Open account") }
                             HelaTextAction(onClick = { accountsFor = member; viewModel.loadAccounts(member.id) }) { Text("Accounts") }
@@ -160,6 +161,7 @@ private fun MemberDesk(viewModel: AppViewModel) {
                         var target by remember { mutableStateOf<Account?>(null) }
                         accounts.forEach { account ->
                             AccountRow(account)
+                            if (viewModel.canUseTeller) HistoryButton(viewModel, account, viewModel.user.value?.role)
                             HelaTextAction(onClick = { target = account }) { Text(if (account.status == "closed") "Reactivate account" else "Close account") }
                         }
                         target?.let { account ->
@@ -444,6 +446,8 @@ private fun ControlDesk(viewModel: AppViewModel) {
                 }
             }
         }
+        val me = viewModel.user.value
+        if (me != null && me.role in setOf("super_admin", "admin")) item { StaffAdminSection(viewModel, me) }
     }
     if (addProduct) ProductCreateDialog({ addProduct = false }) { viewModel.createProduct(it); addProduct = false }
     if (addBranch) BranchCreateDialog({ addBranch = false }) { viewModel.createBranch(it); addBranch = false }

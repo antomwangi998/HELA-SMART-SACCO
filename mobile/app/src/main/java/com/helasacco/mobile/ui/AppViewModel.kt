@@ -366,6 +366,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         perform("Overdue loans processed", refreshAfter = true) { repository.api.processOverdue() }
     }
 
+    val api get() = repository.api
+
+    fun call(success: String? = null, block: suspend () -> Unit) {
+        perform(success, refreshAfter = success != null, action = block)
+    }
+
+    suspend fun reloadAccounts(memberId: String) {
+        _accounts.value = repository.api.memberAccounts(memberId)
+    }
+
     fun refreshAccounting() {
         perform { _trialBalance.value = repository.api.trialBalance() }
     }
