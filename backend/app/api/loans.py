@@ -9,7 +9,7 @@ from app.models.member import Member
 from app.models.loan_installment import LoanInstallment
 from app.models.user import User
 from app.schemas.operations import LoanApply, LoanApproval, LoanReject, LoanDisbursement, LoanRepayment, LoanOut, TransactionOut, LoanScheduleOut
-from app.services.loans import apply_for_loan, approve_loan, reject_loan, disburse_loan, repay_loan
+from app.services.loans import apply_for_loan, approve_loan, reject_loan, disburse_loan, repay_loan, process_overdue_loans
 
 router = APIRouter(prefix="/loans", tags=["loans"])
 APPLICATION_STAFF = ("super_admin", "admin", "manager", "branch_manager", "senior_loans_officer", "loans_officer", "field_officer", "credit_analyst")
@@ -101,3 +101,8 @@ def get_schedule(loan_id: str, db: Session = Depends(get_db), actor: User = Depe
     if not installments:
         raise HTTPException(status_code=404, detail="Loan repayment schedule is not available until approval")
     return {"loan_id": loan.id, "loan_no": loan.loan_no, "currency": "KES", "installments": installments}
+
+
+@router.post("/process-overdue")
+def process_overdue(db: Session = Depends(get_db), actor: User = Depends(require_roles("super_admin", "admin", "manager", "branch_manager", "senior_loans_officer", "loans_officer"))):
+    return process_overdue_loans(db, actor)

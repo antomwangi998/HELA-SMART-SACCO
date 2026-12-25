@@ -7,7 +7,7 @@ from app.api.dependencies import require_roles, assert_branch_access
 from app.core.security import encrypt_pii, hash_pii
 from app.core.phone import normalize_ke_phone
 from app.core.security import hash_password
-from app.schemas.operations import MemberPortalAccessCreate
+from app.schemas.operations import MemberPortalAccessCreate, MemberUpdate, MemberResubmit
 from app.database import get_db
 from app.models.branch import Branch
 from app.models.member import Member
@@ -138,3 +138,72 @@ def create_member_portal_access(member_id: str, payload: MemberPortalAccessCreat
     record_audit(db, actor.id, "member.portal_access_created", "member", member.id, {"user_id": user.id})
     db.commit()
     return {"member_id": member.id, "user_id": user.id, "username": phone, "must_change_password": True, "message": "Portal access created. Give the temporary password to the member through a secure channel and ask them to change it immediately."}
+
+
+@router.patch("/{member_id}", response_model=MemberOut)
+def update_member(member_id: str, payload: MemberUpdate, db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
+    member = db.get(Member, member_id)
+    if not member or member.deleted_at:
+        raise HTTPException(status_code=404, detail="Member not found")
+    assert_branch_access(actor, member.branch_id)
+
+    updates = payload.model_dump(exclude_unset=True)
+    if "phone" in updates:
+        phone = normalize_ke_phone(updates["phone"])
+        duplicate = db.scalar(select(Member).where(Member.phone == phone, Member.id != member.id, Member.deleted_at.is_(None)))
+        if duplicate:
+            raise HTTPException(status_code=409, detail="A member with this phone number already exists")
+        updates["phone"] = phone
+    if "email" in updates and updates["email"]:
+        updates["email"] = updates["email"].lower().strip()
+
+    for field, value in updates.items():
+        setattr(member, field, value)
+    record_audit(db, actor.id, "member.updated", "member", member.id, updates)
+    db.commit()
+    db.refresh(member)
+    return member
+
+
+@router.post("/{member_id}/kyc/resubmit", response_model=MemberOut)
+def resubmit_member_kyc(member_id: str, payload: MemberResubmit, db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
+    member = db.get(Member, member_id)
+    if not member or member.deleted_at:
+        raise HTTPException(status_code=404, detail="Member not found")
+    assert_branch_access(actor, member.branch_id)
+    if member.kyc_status != "rejected":
+        raise HTTPException(status_code=409, detail="Only rejected KYC records can be resubmitted")
+    member.kyc_status = "pending"
+    member.notes = (member.notes + "\n" if member.notes else "") + f"KYC resubmitted: {payload.notes.strip()}"
+    record_audit(db, actor.id, "member.kyc_resubmitted", "member", member.id, {"notes": payload.notes.strip()})
+    db.commit()
+    db.refresh(member)
+    return member
+
+
+@router.post("/{member_id}/deactivate", response_model=MemberOut)
+def deactivate_member(member_id: str, db: Session = Depends(get_db), actor: User = Depends(require_roles(*REVIEWERS))):
+    member = db.get(Member, member_id)
+    if not member or member.deleted_at:
+        raise HTTPException(status_code=404, detail="Member not found")
+    assert_branch_access(actor, member.branch_id)
+    if not member.is_active:
+        return member
+    member.is_active = False
+    record_audit(db, actor.id, "member.deactivated", "member", member.id)
+    db.commit()
+    db.refresh(member)
+    return member
+
+
+@router.post("/{member_id}/reactivate", response_model=MemberOut)
+def reactivate_member(member_id: str, db: Session = Depends(get_db), actor: User = Depends(require_roles(*REVIEWERS))):
+    member = db.get(Member, member_id)
+    if not member or member.deleted_at:
+        raise HTTPException(status_code=404, detail="Member not found")
+    assert_branch_access(actor, member.branch_id)
+    member.is_active = True
+    record_audit(db, actor.id, "member.reactivated", "member", member.id)
+    db.commit()
+    db.refresh(member)
+    return member

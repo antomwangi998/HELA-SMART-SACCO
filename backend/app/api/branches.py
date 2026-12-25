@@ -6,7 +6,7 @@ from app.api.dependencies import require_roles
 from app.database import get_db
 from app.models.branch import Branch
 from app.models.user import User
-from app.schemas.catalogue import BranchCreate, BranchOut
+from app.schemas.catalogue import BranchCreate, BranchOut, BranchUpdate
 from app.services.audit import record_audit
 
 router = APIRouter(prefix="/branches", tags=["branches"])
@@ -40,6 +40,35 @@ def deactivate_branch(branch_id: str, db: Session = Depends(get_db), actor: User
         raise HTTPException(status_code=404, detail="Branch not found")
     branch.is_active = False
     record_audit(db, actor.id, "branch.deactivated", "branch", branch.id)
+    db.commit()
+    db.refresh(branch)
+    return branch
+
+@router.patch("/{branch_id}", response_model=BranchOut)
+def update_branch(branch_id: str, payload: BranchUpdate, db: Session = Depends(get_db), actor: User = Depends(require_roles("super_admin", "admin"))):
+    branch = db.get(Branch, branch_id)
+    if not branch:
+        raise HTTPException(status_code=404, detail="Branch not found")
+    updates = payload.model_dump(exclude_unset=True)
+    if updates.get("is_head_office"):
+        existing = db.scalar(select(Branch).where(Branch.id != branch.id, Branch.is_head_office.is_(True), Branch.is_active.is_(True)))
+        if existing:
+            raise HTTPException(status_code=409, detail="An active head office already exists")
+    for field, value in updates.items():
+        setattr(branch, field, value)
+    record_audit(db, actor.id, "branch.updated", "branch", branch.id, updates)
+    db.commit()
+    db.refresh(branch)
+    return branch
+
+
+@router.post("/{branch_id}/reactivate", response_model=BranchOut)
+def reactivate_branch(branch_id: str, db: Session = Depends(get_db), actor: User = Depends(require_roles("super_admin", "admin"))):
+    branch = db.get(Branch, branch_id)
+    if not branch:
+        raise HTTPException(status_code=404, detail="Branch not found")
+    branch.is_active = True
+    record_audit(db, actor.id, "branch.reactivated", "branch", branch.id)
     db.commit()
     db.refresh(branch)
     return branch

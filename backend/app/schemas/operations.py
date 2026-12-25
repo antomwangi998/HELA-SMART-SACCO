@@ -182,3 +182,33 @@ class PortalLoanApply(BaseModel):
 
 class MemberPortalAccessCreate(BaseModel):
     temporary_password: str = Field(min_length=12, max_length=128)
+
+class MemberUpdate(BaseModel):
+    first_name: str | None = Field(default=None, min_length=1, max_length=80)
+    last_name: str | None = Field(default=None, min_length=1, max_length=80)
+    other_names: str | None = Field(default=None, max_length=120)
+    phone: str | None = Field(default=None, min_length=7, max_length=30)
+    email: str | None = Field(default=None, max_length=254)
+    date_of_birth: date | None = None
+    gender: str | None = Field(default=None, max_length=30)
+    county: str | None = Field(default=None, max_length=100)
+    occupation: str | None = Field(default=None, max_length=120)
+    employer: str | None = Field(default=None, max_length=160)
+
+
+class MemberResubmit(BaseModel):
+    notes: str = Field(min_length=5, max_length=1000)
+
+
+class AccountStatusCommand(BaseModel):
+    reason: str = Field(min_length=8, max_length=240)
+
+
+class InvestmentOperation(BaseModel):
+    amount_minor: int = Field(gt=0, le=100_000_000_00)
+    idempotency_key: str = Field(min_length=8, max_length=90)
+    description: str | None = Field(default=None, max_length=240)
+
+
+class MpesaReconcileRequest(BaseModel):
+    reason: str = Field(min_length=8, max_length=240)
