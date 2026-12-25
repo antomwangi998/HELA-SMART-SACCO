@@ -597,7 +597,7 @@ internal fun HelaActionButton(onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-internal fun HelaSecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+internal fun HelaSecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape = RoundedCornerShape(16.dp), content: @Composable RowScope.() -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .965f else 1f, androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f), label = "hela-secondary-press")
