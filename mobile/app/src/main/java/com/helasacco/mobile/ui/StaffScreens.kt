@@ -9,6 +9,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,12 +94,12 @@ private fun MemberDesk(viewModel: AppViewModel) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                 HelaField(query, { query = it }, "Name, member no. or phone", singleLine = true, modifier = Modifier.weight(1f))
-                Button(onClick = { viewModel.searchMembers(query) }) { Text("Find") }
+                HelaActionButton(onClick = { viewModel.searchMembers(query) }) { Icon(Icons.Outlined.Search, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Find") }
             }
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (viewModel.canCreateMember) Button(onClick = { showCreate = true }) { Text("Register member") }
+                if (viewModel.canCreateMember) HelaActionButton(onClick = { showCreate = true }) { Icon(Icons.Outlined.PersonAdd, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Register member") }
                 OutlinedButton(onClick = { viewModel.searchMembers(query, "pending") }) { Text("Pending KYC") }
                 TextButton(onClick = { viewModel.searchMembers(query) }) { Text("Clear") }
             }
@@ -109,7 +117,7 @@ private fun MemberDesk(viewModel: AppViewModel) {
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (viewModel.canReviewKyc && member.kycStatus != "approved") {
-                            Button(onClick = { viewModel.reviewKyc(member.id, true) }) { Text("Approve KYC") }
+                            HelaActionButton(onClick = { viewModel.reviewKyc(member.id, true) }) { Icon(Icons.Outlined.VerifiedUser, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Approve KYC") }
                             OutlinedButton(onClick = { rejectTarget = member }) { Text("Return") }
                         }
                         if (viewModel.canUseTeller && member.kycStatus == "approved") {
@@ -751,10 +759,23 @@ private fun AccountRow(account: Account) {
 
 @Composable
 private fun SummaryTile(title: String, value: String, modifier: Modifier, note: String) {
+    val icon = when (title) {
+        "Members" -> Icons.Outlined.Groups
+        "KYC queue" -> Icons.Outlined.FactCheck
+        "Loans" -> Icons.Outlined.AccountBalance
+        else -> Icons.Outlined.Assignment
+    }
     GlassPanel(modifier) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Muted, style = MaterialTheme.typography.labelMedium)
-            Text(value, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Forest)
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = Mint.copy(alpha = .78f)) {
+                    Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = Forest, modifier = Modifier.size(19.dp))
+                    }
+                }
+                Text(title, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            }
+            Text(value, fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Forest)
             Text(note, color = Muted, style = MaterialTheme.typography.labelSmall)
         }
     }
