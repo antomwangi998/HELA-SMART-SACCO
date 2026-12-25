@@ -254,7 +254,7 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
                     label = "hela-screen-transition",
                 ) { destination ->
                     when (destination) {
-                        "home" -> dashboard?.let { MemberHome(it, viewModel) { selected = tabs.indexOfFirst { item -> item.key == "member_loans" } } } ?: LoadingPanel()
+                        "home" -> dashboard?.let { MemberHome(it, viewModel) { key -> selected = tabs.indexOfFirst { item -> item.key == key } } } ?: LoadingPanel()
                         "activity" -> statement?.let { MemberStatement(it.transactions) } ?: LoadingPanel()
                         "member_loans" -> memberLoans?.let { MemberLoans(it.loans, viewModel) } ?: LoadingPanel()
                         "wealth" -> MemberWealth(viewModel)
@@ -268,7 +268,7 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
 }
 
 @Composable
-private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans: () -> Unit) {
+private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, open: (String) -> Unit) {
     val paymentId by viewModel.paymentId.collectAsStateWithLifecycle()
     val paymentStatus by viewModel.paymentStatus.collectAsStateWithLifecycle()
     var showDeposit by remember { mutableStateOf(false) }
@@ -281,12 +281,16 @@ private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans:
         }
         item { BalanceCard(dashboard.balance, dashboard.accountNo ?: "No active savings account") }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HelaSecondaryButton(onClick = { showDeposit = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("M-Pesa deposit") }
-                HelaSecondaryButton(onClick = openLoans, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Icon(Icons.Outlined.CreditScore, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Loan services") }
+            GlassPanel(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(8.dp)) {
+                    QuickAction("Deposit", Icons.Outlined.Payments, Lime, Modifier.weight(1f)) { showDeposit = true }
+                    QuickAction("Loans", Icons.Outlined.CreditScore, Sun, Modifier.weight(1f)) { open("member_loans") }
+                    QuickAction("Statement", Icons.Outlined.ReceiptLong, Sky, Modifier.weight(1f)) { open("activity") }
+                    QuickAction("Wealth", Icons.Outlined.Savings, Grape, Modifier.weight(1f)) { open("wealth") }
+                }
             }
         }
-        if (dashboard.kycStatus != "verified") {
+        if (dashboard.kycStatus !in setOf("approved", "verified")) {
             item {
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -337,10 +341,13 @@ private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans:
 
 @Composable
 private fun BalanceCard(balance: Double, accountNo: String) {
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF0A7354), Forest, Color(0xFF108B63))))) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF0E9F6E), Color(0xFF1B6CA8), Color(0xFF6B3FA0))))) {
+        CoinArt(Modifier.align(Alignment.TopEnd).padding(18.dp).size(84.dp, 68.dp))
+        var hidden by remember { mutableStateOf(false) }
+        TextButton(onClick = { hidden = !hidden }, modifier = Modifier.align(Alignment.BottomEnd)) { Text(if (hidden) "Show" else "Hide", color = Color.White) }
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("TOTAL SAVINGS", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.3.sp)
-            Text(formatMoney(balance), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(if (hidden) "KES ••••••" else formatMoney(balance), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             Surface(color = Color.White.copy(alpha = .16f), shape = RoundedCornerShape(30.dp)) {
                 Text(accountNo, Modifier.padding(horizontal = 11.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
             }
