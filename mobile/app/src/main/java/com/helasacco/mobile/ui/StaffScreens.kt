@@ -25,6 +25,9 @@ import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.CreditScore
+import androidx.compose.material.icons.outlined.Business
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -211,7 +214,7 @@ private fun TellerDesk(viewModel: AppViewModel) {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             HelaActionButton(onClick = { selectedAccount = account; transactionType = false }) { Icon(Icons.Outlined.ArrowDownward, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Deposit") }
-                            HelaSecondaryButton(onClick = { selectedAccount = account; transactionType = true }) { Text("Withdraw") }
+                            HelaSecondaryButton(onClick = { selectedAccount = account; transactionType = true }) { Icon(Icons.Outlined.ArrowUpward, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Withdraw") }
                             HelaTextAction(onClick = { selectedAccount = account; transferOpen = true }) { Icon(Icons.Outlined.SwapHoriz, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Transfer") }
                         }
                     }
@@ -258,6 +261,7 @@ private fun CreditDesk(viewModel: AppViewModel) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.CreditScore, contentDescription = null, tint = Forest, modifier = Modifier.size(20.dp))
                             Text(loan.loanNo, fontWeight = FontWeight.Bold)
                             Text("${loan.memberName ?: loan.memberNo ?: "Member"} · ${loan.memberNo ?: ""}", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
@@ -377,6 +381,7 @@ private fun ControlDesk(viewModel: AppViewModel) {
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.AccountBalance, contentDescription = null, tint = Forest, modifier = Modifier.size(20.dp))
                             Text(product.productName, fontWeight = FontWeight.Bold)
                             Text("${product.productCode} · ${product.productType.replace('_', ' ')} · ${product.interestRate}% p.a.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
@@ -397,6 +402,7 @@ private fun ControlDesk(viewModel: AppViewModel) {
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Business, contentDescription = null, tint = Forest, modifier = Modifier.size(20.dp))
                             Text(branch.name, fontWeight = FontWeight.Bold)
                             Text("${branch.code} · ${branch.county ?: "County not set"} · ${branch.location ?: "Location not set"}", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
