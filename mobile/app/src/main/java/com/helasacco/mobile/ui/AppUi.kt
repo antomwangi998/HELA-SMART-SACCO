@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PointOfSale
 import androidx.compose.material.icons.outlined.Savings
@@ -588,28 +589,27 @@ private fun AmountDialog(
 }
 
 @Composable
-internal fun HelaActionButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit,
-) {
+internal fun HelaActionButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed) .965f else 1f,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f),
-        label = "hela-button-press",
-    )
-    Button(
-        onClick = onClick,
-        modifier = modifier.scale(scale),
-        enabled = enabled,
-        interactionSource = interaction,
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-        content = content,
-    )
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .965f else 1f, androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f), label = "hela-button-press")
+    Button(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = RoundedCornerShape(16.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), content = content)
+}
+
+@Composable
+internal fun HelaSecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .965f else 1f, androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f), label = "hela-secondary-press")
+    OutlinedButton(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Forest.copy(alpha = .30f)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp), content = content)
+}
+
+@Composable
+internal fun HelaTextAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .94f else 1f, androidx.compose.animation.core.spring(dampingRatio = .55f, stiffness = 560f), label = "hela-text-press")
+    TextButton(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, content = content)
 }
 
 @Composable
@@ -652,7 +652,8 @@ internal fun HelaField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         singleLine = singleLine,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(17.dp),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Forest.copy(alpha = .75f), unfocusedBorderColor = Forest.copy(alpha = .20f), focusedContainerColor = Color.White.copy(alpha = .50f), unfocusedContainerColor = Color.White.copy(alpha = .35f)),
     )
 }
 
@@ -667,8 +668,8 @@ internal fun FloatingOrbs(subtle: Boolean = false) {
 
 @Composable
 internal fun PageTitle(title: String, subtitle: String) {
-    Column(Modifier.padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Column(Modifier.padding(bottom = 5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF123D31))
         Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -698,7 +699,8 @@ internal fun StatusTag(status: String) {
 @Composable
 internal fun EmptyPanel(title: String, subtitle: String) {
     GlassPanel(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Surface(shape = CircleShape, color = Mint.copy(alpha = .78f)) { Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Inbox, contentDescription = null, tint = Forest, modifier = Modifier.size(24.dp)) } }
             Text(title, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
         }
