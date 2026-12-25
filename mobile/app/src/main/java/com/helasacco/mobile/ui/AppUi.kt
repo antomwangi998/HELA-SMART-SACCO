@@ -304,8 +304,8 @@ private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans:
         item { BalanceCard(dashboard.balance, dashboard.accountNo ?: "No active savings account") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HelaSecondaryHelaActionButton(onClick = { showDeposit = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("M-Pesa deposit") }
-                HelaSecondaryHelaActionButton(onClick = openLoans, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("Loan services") }
+                HelaSecondaryButton(onClick = { showDeposit = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("M-Pesa deposit") }
+                HelaSecondaryButton(onClick = openLoans, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("Loan services") }
             }
         }
         if (dashboard.kycStatus != "verified") {
@@ -484,7 +484,7 @@ private fun LoanApplyDialog(
                 if (products.isEmpty()) Text("No active loan products are available.", color = Muted)
                 products.forEach { product ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioHelaActionButton(selected == product.id, { selected = product.id })
+                        RadioButton(selected == product.id, { selected = product.id })
                         Column {
                             Text(product.name, fontWeight = FontWeight.SemiBold)
                             Text("${product.interestRate}% · ${formatMoney(product.minAmount)}–${formatMoney(product.maxAmount)} · up to ${product.maxTermMonths} months", color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -555,7 +555,7 @@ private fun MemberProfile(user: User, dashboard: Dashboard?, viewModel: AppViewM
                 }
             }
         }
-        item { HelaSecondaryHelaActionButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Sign out") } }
+        item { HelaSecondaryButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Sign out") } }
     }
 }
 
@@ -589,11 +589,11 @@ private fun AmountDialog(
 }
 
 @Composable
-internal fun HelaActionButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+internal fun HelaActionButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape = RoundedCornerShape(16.dp), content: @Composable RowScope.() -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .965f else 1f, androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f), label = "hela-button-press")
-    Button(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = RoundedCornerShape(16.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), content = content)
+    Button(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = shape, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), content = content)
 }
 
 @Composable
@@ -601,7 +601,7 @@ internal fun HelaSecondaryButton(onClick: () -> Unit, modifier: Modifier = Modif
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .965f else 1f, androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f), label = "hela-secondary-press")
-    OutlinedButton(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, Forest.copy(alpha = .30f)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp), content = content)
+    OutlinedButton(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = shape, border = BorderStroke(1.dp, Forest.copy(alpha = .30f)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp), content = content)
 }
 
 @Composable
