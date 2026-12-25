@@ -1,6 +1,8 @@
 package com.helasacco.mobile.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,12 +13,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PointOfSale
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -203,7 +217,24 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
                     NavigationBarItem(
                         selected = selected == index,
                         onClick = { selected = index },
-                        icon = { Text(tab.title.take(1), fontWeight = FontWeight.Bold) },
+                        icon = {
+                            val icon = when (tab.key) {
+                                "home", "overview" -> Icons.Outlined.Home
+                                "activity" -> Icons.Outlined.ReceiptLong
+                                "members" -> Icons.Outlined.Groups
+                                "member_loans", "staff_loans" -> Icons.Outlined.AccountBalance
+                                "wealth" -> Icons.Outlined.Savings
+                                "teller" -> Icons.Outlined.PointOfSale
+                                "control" -> Icons.Outlined.Tune
+                                else -> Icons.Outlined.Person
+                            }
+                            val scale by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = if (selected == index) 1.12f else 1f,
+                                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 420f),
+                                label = "nav-icon-scale",
+                            )
+                            Icon(icon, contentDescription = tab.title, modifier = Modifier.scale(scale))
+                        },
                         label = { Text(tab.title, maxLines = 1) },
                     )
                 }
@@ -532,15 +563,50 @@ private fun AmountDialog(
 }
 
 @Composable
+internal fun HelaActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) .965f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f),
+        label = "hela-button-press",
+    )
+    Button(
+        onClick = onClick,
+        modifier = modifier.scale(scale),
+        enabled = enabled,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+        content = content,
+    )
+}
+
+@Composable
 internal fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(23.dp),
-        color = Color.White.copy(alpha = .79f),
-        tonalElevation = 2.dp,
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = .92f)),
-    ) { Column(content = content) }
+        shape = shape,
+        color = Color.White.copy(alpha = .70f),
+        tonalElevation = 1.dp,
+        shadowElevation = 7.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = .94f)),
+    ) {
+        Column(
+            Modifier.background(
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = .38f), Color(0xFFE8F7F0).copy(alpha = .34f), Color.White.copy(alpha = .16f)),
+                ),
+            ),
+            content = content,
+        )
+    }
 }
 
 @Composable
