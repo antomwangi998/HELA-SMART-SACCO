@@ -61,18 +61,6 @@ private fun StaffOverview(viewModel: AppViewModel) {
     val waitingLoans = loans.count { it.status == "pending" }
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { PageTitle("Operations overview", "Work in your permitted branch and role scope.") }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                SummaryTile("Members", members.size.toString(), Modifier.weight(1f), "In this view")
-                SummaryTile("KYC queue", pendingKyc.toString(), Modifier.weight(1f), "Pending review")
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                SummaryTile("Loans", loans.size.toString(), Modifier.weight(1f), "In this view")
-                SummaryTile("Applications", waitingLoans.toString(), Modifier.weight(1f), "Awaiting review")
-            }
-        }
         balance?.let { report ->
             item {
                 GlassPanel(Modifier.fillMaxWidth()) {
@@ -86,7 +74,20 @@ private fun StaffOverview(viewModel: AppViewModel) {
                 }
             }
         }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                SummaryTile("Members", members.size.toString(), Modifier.weight(1f), "In this view")
+                SummaryTile("KYC queue", pendingKyc.toString(), Modifier.weight(1f), "Pending review")
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                SummaryTile("Loans", loans.size.toString(), Modifier.weight(1f), "In this view")
+                SummaryTile("Applications", waitingLoans.toString(), Modifier.weight(1f), "Awaiting review")
+            }
+        }
         item { Text("Recent member registrations", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+        if (members.isEmpty()) item { EmptyPanel("No registrations yet", "Register a member from the Members tab.") }
         items(members.take(5), key = { it.id }) { MemberCard(it) }
     }
 }
@@ -211,7 +212,7 @@ private fun TellerDesk(viewModel: AppViewModel) {
                                 Text(account.accountNo, fontWeight = FontWeight.Bold)
                                 Text("${account.accountType.replace('_', ' ')} · ${account.status}", color = Muted, style = MaterialTheme.typography.labelSmall)
                             }
-                            Text(moneyMinor(account.balanceMinor), color = Forest, fontWeight = FontWeight.Bold)
+                            Text(moneyMinor(account.balanceMinor), color = Leaf, fontWeight = FontWeight.Bold)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             HelaActionButton(onClick = { selectedAccount = account; transactionType = false }) { Icon(Icons.Outlined.ArrowDownward, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Deposit") }
@@ -262,13 +263,13 @@ private fun CreditDesk(viewModel: AppViewModel) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.CreditScore, contentDescription = null, tint = Forest, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Outlined.CreditScore, contentDescription = null, tint = Leaf, modifier = Modifier.size(20.dp))
                             Text(loan.loanNo, fontWeight = FontWeight.Bold)
                             Text("${loan.memberName ?: loan.memberNo ?: "Member"} · ${loan.memberNo ?: ""}", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         StatusTag(loan.status)
                     }
-                    Text("Principal ${moneyMinor(loan.principalAmountMinor)} · Outstanding ${moneyMinor(loan.outstandingPrincipalMinor + loan.outstandingInterestMinor)}", color = Forest, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    Text("Principal ${moneyMinor(loan.principalAmountMinor)} · Outstanding ${moneyMinor(loan.outstandingPrincipalMinor + loan.outstandingInterestMinor)}", color = Leaf, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         HelaTextAction(onClick = { scheduleLoan = loan; viewModel.loadStaffSchedule(loan.id) }) { Icon(Icons.Outlined.Schedule, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Schedule") }
                         if (viewModel.canApproveLoan && loan.status == "pending") {
@@ -381,8 +382,8 @@ private fun ControlDesk(viewModel: AppViewModel) {
             items(products, key = { it.id }) { product ->
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.AccountBalance, contentDescription = null, tint = Leaf, modifier = Modifier.padding(end = 12.dp).size(24.dp))
                         Column(Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.AccountBalance, contentDescription = null, tint = Forest, modifier = Modifier.size(20.dp))
                             Text(product.productName, fontWeight = FontWeight.Bold)
                             Text("${product.productCode} · ${product.productType.replace('_', ' ')} · ${product.interestRate}% p.a.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
@@ -402,8 +403,8 @@ private fun ControlDesk(viewModel: AppViewModel) {
             items(branches, key = { it.id }) { branch ->
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Business, contentDescription = null, tint = Leaf, modifier = Modifier.padding(end = 12.dp).size(24.dp))
                         Column(Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.Business, contentDescription = null, tint = Forest, modifier = Modifier.size(20.dp))
                             Text(branch.name, fontWeight = FontWeight.Bold)
                             Text("${branch.code} · ${branch.county ?: "County not set"} · ${branch.location ?: "Location not set"}", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
@@ -768,7 +769,7 @@ private fun AccountRow(account: Account) {
             Text(account.accountNo, fontWeight = FontWeight.SemiBold)
             Text("${account.accountType.replace('_', ' ')} · ${account.status}", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
-        Text(moneyMinor(account.balanceMinor), color = Forest, fontWeight = FontWeight.Bold)
+        Text(moneyMinor(account.balanceMinor), color = Leaf, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -783,14 +784,14 @@ private fun SummaryTile(title: String, value: String, modifier: Modifier, note: 
     GlassPanel(modifier) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Surface(shape = RoundedCornerShape(12.dp), color = Mint.copy(alpha = .78f)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = Color.White.copy(.14f)) {
                     Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = Forest, modifier = Modifier.size(19.dp))
+                        Icon(icon, contentDescription = null, tint = Leaf, modifier = Modifier.size(19.dp))
                     }
                 }
                 Text(title, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
-            Text(value, fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Forest)
+            Text(value, fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Leaf)
             Text(note, color = Muted, style = MaterialTheme.typography.labelSmall)
         }
     }

@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,7 +61,7 @@ internal val HelaGreen = Color(0xFF087F5B)
 internal val Forest = Color(0xFF064E3B)
 internal val Mint = Color(0xFFD8F3E8)
 internal val Canvas = Color(0xFFF1F6F4)
-internal val Muted = Color(0xFF6D817B)
+internal val Muted = Color(0xFFB4CEC5)
 private val Ink = Color(0xFF172B26)
 
 private data class Tab(val title: String, val key: String)
@@ -72,12 +73,14 @@ fun HelaApp(viewModel: AppViewModel) {
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = HelaGreen, secondary = Forest, background = Canvas, surface = Color.White, surfaceVariant = Mint)) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Leaf, onPrimary = Night, secondary = Leaf, secondaryContainer = Color(0xFF1B5A4A), background = Night, onBackground = Color.White, surface = Color(0xFF0C2E28), onSurface = Color.White, surfaceVariant = Color(0xFF17443A), onSurfaceVariant = Color(0xFFC5DDD4), surfaceContainerHigh = Color(0xFF0F3A31), surfaceContainerHighest = Color(0xFF17443A), error = Color(0xFFFFB4AB))) {
+        GlassBackground {
         when {
             !signedIn -> AuthScreen(viewModel, busy, error)
             user == null -> LoadingPanel()
             viewModel.needsPasswordChange -> PasswordChangeScreen(viewModel, busy, error)
             else -> MainShell(viewModel, user!!)
+        }
         }
     }
 }
@@ -93,20 +96,19 @@ private fun AuthScreen(viewModel: AppViewModel, busy: Boolean, error: String?) {
     var idNumber by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Forest, HelaGreen, Color(0xFF53B98F))))) {
-        FloatingOrbs()
+    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(52.dp))
+            Spacer(Modifier.height(40.dp))
             Surface(shape = CircleShape, color = Color.White.copy(alpha = .14f), border = BorderStroke(1.dp, Color.White.copy(alpha = .32f))) {
                 Box(Modifier.size(78.dp), Alignment.Center) {
                     Text("H", color = Color.White, fontWeight = FontWeight.Black, fontSize = 42.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text("HELA SMART", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            Text("Hela Smart Sacco", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text("Your cooperative, closer.", color = Color.White.copy(alpha = .82f))
             Spacer(Modifier.height(28.dp))
             GlassPanel(Modifier.fillMaxWidth()) {
@@ -124,17 +126,13 @@ private fun AuthScreen(viewModel: AppViewModel, busy: Boolean, error: String?) {
                         HelaField(identifier, { identifier = it }, "Phone or username")
                         HelaField(password, { password = it }, "Password", password = true)
                     }
-                    HelaActionButton(
-                        onClick = {
-                            if (register) viewModel.register(first, last, phone, idNumber, email, password)
-                            else viewModel.login(identifier, password)
-                        },
-                        enabled = !busy && if (register) first.isNotBlank() && last.isNotBlank() && phone.isNotBlank() && idNumber.isNotBlank() && password.length >= 12 else identifier.isNotBlank() && password.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(15.dp),
+                    CoinButton(
+                        text = if (register) "Create membership" else "Sign in",
+                        busy = busy,
+                        enabled = if (register) first.isNotBlank() && last.isNotBlank() && phone.isNotBlank() && idNumber.isNotBlank() && password.length >= 12 else identifier.isNotBlank() && password.isNotBlank(),
                     ) {
-                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text(if (register) "Create membership" else "Sign in", fontWeight = FontWeight.SemiBold)
+                        if (register) viewModel.register(first, last, phone, idNumber, email, password)
+                        else viewModel.login(identifier, password)
                     }
                     HelaTextAction(onClick = { register = !register; password = ""; viewModel.clearError() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text(if (register) "Already registered? Sign in" else "New to HELA? Join now")
@@ -154,7 +152,7 @@ private fun PasswordChangeScreen(viewModel: AppViewModel, busy: Boolean, error: 
     var old by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Forest, HelaGreen, Mint))), Alignment.Center) {
+    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), Alignment.Center) {
         GlassPanel(Modifier.fillMaxWidth().padding(20.dp)) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Set a new password", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -206,15 +204,16 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
     }
 
     Scaffold(
-        containerColor = Canvas,
+        containerColor = Color.Transparent,
+        contentColor = Color.White,
         topBar = {
-            Surface(color = Color.White.copy(alpha = .86f), shadowElevation = 4.dp) {
+            Surface(color = Color.Transparent, contentColor = Color.White) {
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(shape = RoundedCornerShape(14.dp), color = Mint, border = BorderStroke(1.dp, Color.White.copy(alpha = .9f))) {
-                        Box(Modifier.size(42.dp), Alignment.Center) { Icon(Icons.Outlined.AccountBalance, contentDescription = "HELA", tint = Forest, modifier = Modifier.size(23.dp)) }
+                        Box(Modifier.size(42.dp), Alignment.Center) { Icon(Icons.Outlined.AccountBalance, contentDescription = "HELA", tint = Leaf, modifier = Modifier.size(23.dp)) }
                     }
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(tabs.getOrNull(selected)?.title ?: "HELA", fontWeight = FontWeight.Bold)
@@ -225,50 +224,25 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
             }
         },
         bottomBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
-                shape = RoundedCornerShape(25.dp),
-                color = Color.White.copy(alpha = .86f),
-                shadowElevation = 12.dp,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = .95f)),
-            ) {
-            NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
-                tabs.forEachIndexed { index, tab ->
-                    NavigationBarItem(
-                        selected = selected == index,
-                        onClick = { selected = index },
-                        icon = {
-                            val icon = when (tab.key) {
-                                "home", "overview" -> Icons.Outlined.Home
-                                "activity" -> Icons.Outlined.ReceiptLong
-                                "members" -> Icons.Outlined.Groups
-                                "member_loans", "staff_loans" -> Icons.Outlined.AccountBalance
-                                "wealth" -> Icons.Outlined.Savings
-                                "teller" -> Icons.Outlined.PointOfSale
-                                "control" -> Icons.Outlined.Tune
-                                else -> Icons.Outlined.Person
-                            }
-                            val scale by androidx.compose.animation.core.animateFloatAsState(
-                                targetValue = if (selected == index) 1.12f else 1f,
-                                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 420f),
-                                label = "nav-icon-scale",
-                            )
-                            Icon(icon, contentDescription = tab.title, modifier = Modifier.scale(scale))
-                        },
-                        label = { Text(tab.title, maxLines = 1) },
-                    )
+            GlassNavBar(tabs.map { tab ->
+                tab.title to when (tab.key) {
+                    "home", "overview" -> Icons.Outlined.Home
+                    "activity" -> Icons.Outlined.ReceiptLong
+                    "members" -> Icons.Outlined.Groups
+                    "member_loans", "staff_loans" -> Icons.Outlined.AccountBalance
+                    "wealth" -> Icons.Outlined.Savings
+                    "teller" -> Icons.Outlined.PointOfSale
+                    "control" -> Icons.Outlined.Tune
+                    else -> Icons.Outlined.Person
                 }
-            }
-            }
+            }, selected) { selected = it }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(
             Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFFF7FBF9), Canvas, Color(0xFFE6F2EC))))
                 .padding(padding),
         ) {
-            FloatingOrbs(subtle = true)
             Column(Modifier.fillMaxSize()) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 AnimatedContent(
@@ -334,7 +308,7 @@ private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans:
                         Text(loan.loanNo, Modifier.weight(1f), fontWeight = FontWeight.Bold)
                         StatusTag(loan.status)
                     }
-                    Text("Outstanding  ${formatMoney(loan.outstanding)}", color = Forest, fontWeight = FontWeight.SemiBold)
+                    Text("Outstanding  ${formatMoney(loan.outstanding)}", color = Leaf, fontWeight = FontWeight.SemiBold)
                     Text(loan.purpose, color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -386,14 +360,14 @@ private fun MemberStatement(transactions: List<Transaction>) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = CircleShape, color = if (tx.type == "deposit") Mint else Color(0xFFFFECEB)) {
                         Box(Modifier.size(40.dp), Alignment.Center) {
-                            Text(if (tx.type == "deposit") "+" else "−", color = if (tx.type == "deposit") Forest else Color(0xFFB42318), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text(if (tx.type == "deposit") "+" else "−", color = if (tx.type == "deposit") Forest else Color(0xFFFFB4AB), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
                         Text(tx.description, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                         Text("${tx.date.take(10)} · ${tx.channel} · ${tx.accountNo}", color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
-                    Text(formatMoney(tx.amount), color = if (tx.type == "deposit") Forest else Color(0xFFB42318), fontWeight = FontWeight.Bold)
+                    Text(formatMoney(tx.amount), color = if (tx.type == "deposit") Forest else Color(0xFFFFB4AB), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -532,7 +506,7 @@ private fun MemberWealth(viewModel: AppViewModel) {
                         }
                         StatusTag(investment.status)
                     }
-                    Text(formatMoney(investment.principal), color = Forest, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(formatMoney(investment.principal), color = Leaf, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("${investment.rate}% annual rate · Maturity ${investment.maturity ?: "—"}", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -605,7 +579,7 @@ internal fun HelaSecondaryButton(onClick: () -> Unit, modifier: Modifier = Modif
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .965f else 1f, androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f), label = "hela-secondary-press")
-    OutlinedButton(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = shape, border = BorderStroke(1.dp, Forest.copy(alpha = .30f)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp), content = content)
+    OutlinedButton(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = shape, border = BorderStroke(1.dp, Color.White.copy(.35f)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp), content = content)
 }
 
 @Composable
@@ -619,22 +593,12 @@ internal fun HelaTextAction(onClick: () -> Unit, modifier: Modifier = Modifier, 
 @Composable
 internal fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(24.dp)
-    Surface(
-        modifier = modifier.animateContentSize(),
-        shape = shape,
-        color = Color.White.copy(alpha = .70f),
-        tonalElevation = 1.dp,
-        shadowElevation = 7.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = .94f)),
+    Column(
+        modifier.animateContentSize().clip(shape)
+            .background(Brush.linearGradient(listOf(Color.White.copy(.16f), Color.White.copy(.07f))))
+            .border(1.dp, Rim, shape),
     ) {
-        Column(
-            Modifier.background(
-                Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = .38f), Color(0xFFE8F7F0).copy(alpha = .34f), Color.White.copy(alpha = .16f)),
-                ),
-            ),
-            content = content,
-        )
+        CompositionLocalProvider(LocalContentColor provides Color.White) { content() }
     }
 }
 
@@ -648,16 +612,18 @@ internal fun HelaField(
     singleLine: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    var reveal by remember { mutableStateOf(false) }
     OutlinedTextField(
+        trailingIcon = if (password) { { TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide" else "Show") } } } else null,
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         modifier = modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (password && !reveal) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         singleLine = singleLine,
         shape = RoundedCornerShape(17.dp),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Forest.copy(alpha = .75f), unfocusedBorderColor = Forest.copy(alpha = .20f), focusedContainerColor = Color.White.copy(alpha = .50f), unfocusedContainerColor = Color.White.copy(alpha = .35f)),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Leaf, unfocusedBorderColor = Color.White.copy(.28f), focusedContainerColor = Color.White.copy(.14f), unfocusedContainerColor = Frost),
     )
 }
 
@@ -673,7 +639,7 @@ internal fun FloatingOrbs(subtle: Boolean = false) {
 @Composable
 internal fun PageTitle(title: String, subtitle: String) {
     Column(Modifier.padding(bottom = 5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF123D31))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
         Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -690,10 +656,10 @@ internal fun SectionTitle(title: String, subtitle: String) {
 internal fun StatusTag(status: String) {
     val value = status.lowercase()
     val color = when (value) {
-        "approved", "active", "verified", "success", "balanced", "paid" -> Forest
-        "pending", "overdue", "partial", "review" -> Color(0xFF966800)
-        "rejected", "failed", "closed", "inactive", "check" -> Color(0xFFB42318)
-        else -> Color(0xFF355C7D)
+        "approved", "active", "verified", "success", "balanced", "paid" -> Leaf
+        "pending", "overdue", "partial", "review" -> Color(0xFFF2CE82)
+        "rejected", "failed", "closed", "inactive", "check" -> Color(0xFFFFB4AB)
+        else -> Color(0xFF9CCBF0)
     }
     Surface(shape = RoundedCornerShape(30.dp), color = color.copy(alpha = .1f)) {
         Text(status.replace('_', ' ').replaceFirstChar { it.uppercase() }, Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
@@ -704,7 +670,7 @@ internal fun StatusTag(status: String) {
 internal fun EmptyPanel(title: String, subtitle: String) {
     GlassPanel(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Surface(shape = CircleShape, color = Mint.copy(alpha = .78f)) { Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Inbox, contentDescription = null, tint = Forest, modifier = Modifier.size(24.dp)) } }
+            Surface(shape = CircleShape, color = Color.White.copy(.14f)) { Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Inbox, contentDescription = null, tint = Leaf, modifier = Modifier.size(24.dp)) } }
             Text(title, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
         }
@@ -713,7 +679,7 @@ internal fun EmptyPanel(title: String, subtitle: String) {
 
 @Composable
 internal fun LoadingPanel() {
-    Box(Modifier.fillMaxSize().background(Canvas), Alignment.Center) { CircularProgressIndicator() }
+    Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
 }
 
 @Composable
