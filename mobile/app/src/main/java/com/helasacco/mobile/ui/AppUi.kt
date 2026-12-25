@@ -120,7 +120,7 @@ private fun AuthScreen(viewModel: AppViewModel, busy: Boolean, error: String?) {
                         HelaField(identifier, { identifier = it }, "Phone or username")
                         HelaField(password, { password = it }, "Password", password = true)
                     }
-                    Button(
+                    HelaActionButton(
                         onClick = {
                             if (register) viewModel.register(first, last, phone, idNumber, email, password)
                             else viewModel.login(identifier, password)
@@ -132,7 +132,7 @@ private fun AuthScreen(viewModel: AppViewModel, busy: Boolean, error: String?) {
                         if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(if (register) "Create membership" else "Sign in", fontWeight = FontWeight.SemiBold)
                     }
-                    TextButton(onClick = { register = !register; password = ""; viewModel.clearError() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    HelaTextAction(onClick = { register = !register; password = ""; viewModel.clearError() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text(if (register) "Already registered? Sign in" else "New to HELA? Join now")
                     }
                     error?.let { InlineError(it) }
@@ -158,7 +158,7 @@ private fun PasswordChangeScreen(viewModel: AppViewModel, busy: Boolean, error: 
                 HelaField(old, { old = it }, "Current password", password = true)
                 HelaField(new, { new = it }, "New password (12+ characters)", password = true)
                 HelaField(confirm, { confirm = it }, "Confirm new password", password = true)
-                Button(
+                HelaActionButton(
                     onClick = { viewModel.changePassword(old, new) },
                     enabled = !busy && old.isNotBlank() && new.length >= 12 && new == confirm && new != old,
                     modifier = Modifier.fillMaxWidth(),
@@ -216,7 +216,7 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
                         Text(tabs.getOrNull(selected)?.title ?: "HELA", fontWeight = FontWeight.Bold)
                         Text(user.fullName, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    TextButton(onClick = viewModel::refresh) { Text("Refresh") }
+                    HelaTextAction(onClick = viewModel::refresh) { Text("Refresh") }
                 }
             }
         },
@@ -304,8 +304,8 @@ private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans:
         item { BalanceCard(dashboard.balance, dashboard.accountNo ?: "No active savings account") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalButton(onClick = { showDeposit = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("M-Pesa deposit") }
-                OutlinedButton(onClick = openLoans, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("Loan services") }
+                HelaSecondaryHelaActionButton(onClick = { showDeposit = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("M-Pesa deposit") }
+                HelaSecondaryHelaActionButton(onClick = openLoans, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("Loan services") }
             }
         }
         if (dashboard.kycStatus != "verified") {
@@ -343,7 +343,7 @@ private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans:
                             Text("M-Pesa request", fontWeight = FontWeight.SemiBold)
                             Text(paymentStatus?.get("status")?.toString() ?: "Awaiting confirmation", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
-                        TextButton(onClick = viewModel::checkPayment) { Text("Check status") }
+                        HelaTextAction(onClick = viewModel::checkPayment) { Text("Check status") }
                     }
                 }
             }
@@ -405,7 +405,7 @@ private fun MemberLoans(loans: List<LoanSummary>, viewModel: AppViewModel) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { PageTitle("Loans", "Apply, track repayment progress and review your schedule.") }
         item {
-            Button(onClick = { viewModel.loadLoanProducts(); showApply = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(15.dp)) { Text("Start an application") }
+            HelaActionButton(onClick = { viewModel.loadLoanProducts(); showApply = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(15.dp)) { Text("Start an application") }
         }
         if (loans.isEmpty()) item { EmptyPanel("No loans", "When you apply, your loan status will show here.") }
         items(loans, key = { it.id }) { loan ->
@@ -427,7 +427,7 @@ private fun MemberLoans(loans: List<LoanSummary>, viewModel: AppViewModel) {
                         }
                     }
                     if (loan.status in setOf("active", "overdue", "approved")) {
-                        TextButton(onClick = { selected = loan; viewModel.loadMemberSchedule(loan.id) }) { Text("View repayment schedule") }
+                        HelaTextAction(onClick = { selected = loan; viewModel.loadMemberSchedule(loan.id) }) { Text("View repayment schedule") }
                     }
                 }
             }
@@ -461,7 +461,7 @@ private fun MemberLoans(loans: List<LoanSummary>, viewModel: AppViewModel) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { selected = null }) { Text("Done") } },
+            confirmButton = { HelaTextAction(onClick = { selected = null }) { Text("Done") } },
         )
     }
 }
@@ -484,7 +484,7 @@ private fun LoanApplyDialog(
                 if (products.isEmpty()) Text("No active loan products are available.", color = Muted)
                 products.forEach { product ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected == product.id, { selected = product.id })
+                        RadioHelaActionButton(selected == product.id, { selected = product.id })
                         Column {
                             Text(product.name, fontWeight = FontWeight.SemiBold)
                             Text("${product.interestRate}% · ${formatMoney(product.minAmount)}–${formatMoney(product.maxAmount)} · up to ${product.maxTermMonths} months", color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -498,7 +498,7 @@ private fun LoanApplyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            HelaTextAction(onClick = {
                 val value = amount.toBigDecimalOrNull()
                 val term = months.toIntOrNull()
                 val product = products.firstOrNull { it.id == selected }
@@ -507,7 +507,7 @@ private fun LoanApplyDialog(
                 ) onSubmit(value, term, purpose.trim(), product.id)
             }) { Text("Submit") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { HelaTextAction(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
@@ -555,7 +555,7 @@ private fun MemberProfile(user: User, dashboard: Dashboard?, viewModel: AppViewM
                 }
             }
         }
-        item { OutlinedButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Sign out") } }
+        item { HelaSecondaryHelaActionButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Sign out") } }
     }
 }
 
@@ -580,11 +580,11 @@ private fun AmountDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            HelaTextAction(onClick = {
                 amount.toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO && it.scale() <= 2 }?.let { onSubmit(it, phone) }
             }) { Text("Continue") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { HelaTextAction(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
