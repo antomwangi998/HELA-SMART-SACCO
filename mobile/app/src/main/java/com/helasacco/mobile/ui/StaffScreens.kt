@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.CreditScore
 import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -179,7 +180,7 @@ private fun TellerDesk(viewModel: AppViewModel) {
             GlassPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     HelaField(query, { query = it; showMatches = true }, "Member name, number or phone")
-                    HelaActionButton(onClick = { viewModel.searchMembers(query); showMatches = true }, modifier = Modifier.fillMaxWidth()) { Text("Search member") }
+                    HelaActionButton(onClick = { viewModel.searchMembers(query); showMatches = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Search, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Search member") }
                     if (showMatches) {
                         members.filter { query.isBlank() || "${it.firstName} ${it.lastName} ${it.memberNo} ${it.phone}".contains(query, true) }
                             .take(6).forEach { member ->
@@ -253,7 +254,7 @@ private fun CreditDesk(viewModel: AppViewModel) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { PageTitle("Credit operations", "Follow applications through approval, disbursement and repayment.") }
         if (viewModel.canApplyStaffLoan) {
-            item { HelaActionButton(onClick = { applying = true }, modifier = Modifier.fillMaxWidth()) { Text("Create loan application") } }
+            item { HelaActionButton(onClick = { applying = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.CreditScore, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Create loan application") } }
         }
         if (loans.isEmpty()) item { EmptyPanel("No loan records", "Applications in your access scope will appear here.") }
         items(loans, key = { it.id }) { loan ->
@@ -271,11 +272,11 @@ private fun CreditDesk(viewModel: AppViewModel) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         HelaTextAction(onClick = { scheduleLoan = loan; viewModel.loadStaffSchedule(loan.id) }) { Icon(Icons.Outlined.Schedule, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Schedule") }
                         if (viewModel.canApproveLoan && loan.status == "pending") {
-                            HelaActionButton(onClick = { approve = loan }) { Text("Approve") }
+                            HelaActionButton(onClick = { approve = loan }) { Icon(Icons.Outlined.VerifiedUser, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Approve") }
                             HelaSecondaryButton(onClick = { reject = loan }) { Text("Decline") }
                         }
                         if (viewModel.canUseTeller && loan.status == "approved") {
-                            HelaActionButton(onClick = { disburse = loan; viewModel.loadAccounts(loan.memberId) }) { Text("Disburse") }
+                            HelaActionButton(onClick = { disburse = loan; viewModel.loadAccounts(loan.memberId) }) { Icon(Icons.Outlined.Payments, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Disburse") }
                         }
                         if (viewModel.canUseTeller && loan.status in setOf("active", "overdue")) {
                             HelaSecondaryButton(onClick = { repay = loan; viewModel.loadAccounts(loan.memberId) }) { Text("Record repayment") }
