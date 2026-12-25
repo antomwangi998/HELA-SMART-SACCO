@@ -9,6 +9,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.CreditScore
+import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,14 +106,14 @@ private fun MemberDesk(viewModel: AppViewModel) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                 HelaField(query, { query = it }, "Name, member no. or phone", singleLine = true, modifier = Modifier.weight(1f))
-                Button(onClick = { viewModel.searchMembers(query) }) { Text("Find") }
+                HelaActionButton(onClick = { viewModel.searchMembers(query) }) { Icon(Icons.Outlined.Search, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Find") }
             }
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (viewModel.canCreateMember) Button(onClick = { showCreate = true }) { Text("Register member") }
-                OutlinedButton(onClick = { viewModel.searchMembers(query, "pending") }) { Text("Pending KYC") }
-                TextButton(onClick = { viewModel.searchMembers(query) }) { Text("Clear") }
+                if (viewModel.canCreateMember) HelaActionButton(onClick = { showCreate = true }) { Icon(Icons.Outlined.PersonAdd, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Register member") }
+                HelaSecondaryButton(onClick = { viewModel.searchMembers(query, "pending") }) { Text("Pending KYC") }
+                HelaTextAction(onClick = { viewModel.searchMembers(query) }) { Text("Clear") }
             }
         }
         if (members.isEmpty()) item { EmptyPanel("No members found", "Search by name, phone or member number.") }
@@ -109,12 +129,12 @@ private fun MemberDesk(viewModel: AppViewModel) {
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (viewModel.canReviewKyc && member.kycStatus != "approved") {
-                            Button(onClick = { viewModel.reviewKyc(member.id, true) }) { Text("Approve KYC") }
-                            OutlinedButton(onClick = { rejectTarget = member }) { Text("Return") }
+                            HelaActionButton(onClick = { viewModel.reviewKyc(member.id, true) }) { Icon(Icons.Outlined.VerifiedUser, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Approve KYC") }
+                            HelaSecondaryButton(onClick = { rejectTarget = member }) { Text("Return") }
                         }
                         if (viewModel.canUseTeller && member.kycStatus == "approved") {
-                            OutlinedButton(onClick = { openTarget = member }) { Text("Open account") }
-                            TextButton(onClick = { accountsFor = member; viewModel.loadAccounts(member.id) }) { Text("Accounts") }
+                            HelaSecondaryButton(onClick = { openTarget = member }) { Text("Open account") }
+                            HelaTextAction(onClick = { accountsFor = member; viewModel.loadAccounts(member.id) }) { Text("Accounts") }
                         }
                     }
                     if (accountsFor?.id == member.id) {
@@ -160,11 +180,11 @@ private fun TellerDesk(viewModel: AppViewModel) {
             GlassPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     HelaField(query, { query = it; showMatches = true }, "Member name, number or phone")
-                    Button(onClick = { viewModel.searchMembers(query); showMatches = true }, modifier = Modifier.fillMaxWidth()) { Text("Search member") }
+                    HelaActionButton(onClick = { viewModel.searchMembers(query); showMatches = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Search, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Search member") }
                     if (showMatches) {
                         members.filter { query.isBlank() || "${it.firstName} ${it.lastName} ${it.memberNo} ${it.phone}".contains(query, true) }
                             .take(6).forEach { member ->
-                                TextButton(
+                                HelaTextAction(
                                     onClick = {
                                         selectedMember = member
                                         selectedAccount = null
@@ -194,9 +214,9 @@ private fun TellerDesk(viewModel: AppViewModel) {
                             Text(moneyMinor(account.balanceMinor), color = Forest, fontWeight = FontWeight.Bold)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Button(onClick = { selectedAccount = account; transactionType = false }) { Text("Deposit") }
-                            OutlinedButton(onClick = { selectedAccount = account; transactionType = true }) { Text("Withdraw") }
-                            TextButton(onClick = { selectedAccount = account; transferOpen = true }) { Text("Transfer") }
+                            HelaActionButton(onClick = { selectedAccount = account; transactionType = false }) { Icon(Icons.Outlined.ArrowDownward, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Deposit") }
+                            HelaSecondaryButton(onClick = { selectedAccount = account; transactionType = true }) { Icon(Icons.Outlined.ArrowUpward, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Withdraw") }
+                            HelaTextAction(onClick = { selectedAccount = account; transferOpen = true }) { Icon(Icons.Outlined.SwapHoriz, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Transfer") }
                         }
                     }
                 }
@@ -234,7 +254,7 @@ private fun CreditDesk(viewModel: AppViewModel) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { PageTitle("Credit operations", "Follow applications through approval, disbursement and repayment.") }
         if (viewModel.canApplyStaffLoan) {
-            item { Button(onClick = { applying = true }, modifier = Modifier.fillMaxWidth()) { Text("Create loan application") } }
+            item { HelaActionButton(onClick = { applying = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.CreditScore, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Create loan application") } }
         }
         if (loans.isEmpty()) item { EmptyPanel("No loan records", "Applications in your access scope will appear here.") }
         items(loans, key = { it.id }) { loan ->
@@ -242,6 +262,7 @@ private fun CreditDesk(viewModel: AppViewModel) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.CreditScore, contentDescription = null, tint = Forest, modifier = Modifier.size(20.dp))
                             Text(loan.loanNo, fontWeight = FontWeight.Bold)
                             Text("${loan.memberName ?: loan.memberNo ?: "Member"} · ${loan.memberNo ?: ""}", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
@@ -249,16 +270,16 @@ private fun CreditDesk(viewModel: AppViewModel) {
                     }
                     Text("Principal ${moneyMinor(loan.principalAmountMinor)} · Outstanding ${moneyMinor(loan.outstandingPrincipalMinor + loan.outstandingInterestMinor)}", color = Forest, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { scheduleLoan = loan; viewModel.loadStaffSchedule(loan.id) }) { Text("Schedule") }
+                        HelaTextAction(onClick = { scheduleLoan = loan; viewModel.loadStaffSchedule(loan.id) }) { Icon(Icons.Outlined.Schedule, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Schedule") }
                         if (viewModel.canApproveLoan && loan.status == "pending") {
-                            Button(onClick = { approve = loan }) { Text("Approve") }
-                            OutlinedButton(onClick = { reject = loan }) { Text("Decline") }
+                            HelaActionButton(onClick = { approve = loan }) { Icon(Icons.Outlined.VerifiedUser, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Approve") }
+                            HelaSecondaryButton(onClick = { reject = loan }) { Text("Decline") }
                         }
                         if (viewModel.canUseTeller && loan.status == "approved") {
-                            Button(onClick = { disburse = loan; viewModel.loadAccounts(loan.memberId) }) { Text("Disburse") }
+                            HelaActionButton(onClick = { disburse = loan; viewModel.loadAccounts(loan.memberId) }) { Icon(Icons.Outlined.Payments, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Disburse") }
                         }
                         if (viewModel.canUseTeller && loan.status in setOf("active", "overdue")) {
-                            OutlinedButton(onClick = { repay = loan; viewModel.loadAccounts(loan.memberId) }) { Text("Record repayment") }
+                            HelaSecondaryButton(onClick = { repay = loan; viewModel.loadAccounts(loan.memberId) }) { Text("Record repayment") }
                         }
                     }
                 }
@@ -317,7 +338,7 @@ private fun CreditDesk(viewModel: AppViewModel) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { scheduleLoan = null }) { Text("Done") } },
+            confirmButton = { HelaTextAction(onClick = { scheduleLoan = null }) { Text("Done") } },
         )
     }
 }
@@ -338,7 +359,7 @@ private fun ControlDesk(viewModel: AppViewModel) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Trial balance", Modifier.weight(1f), fontWeight = FontWeight.Bold)
                             balance?.let { StatusTag(if (it.isBalanced) "Balanced" else "Check") }
-                            TextButton(onClick = viewModel::refreshAccounting) { Text("Refresh") }
+                            HelaTextAction(onClick = viewModel::refreshAccounting) { Icon(Icons.Outlined.Refresh, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Refresh") }
                         }
                         balance?.let {
                             Text("Debits  ${moneyMinor(it.totalDebitsMinor)}", color = Muted)
@@ -354,13 +375,14 @@ private fun ControlDesk(viewModel: AppViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("Financial products", "${products.size} active")
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = { addProduct = true }) { Text("Add") }
+                    HelaActionButton(onClick = { addProduct = true }) { Icon(Icons.Outlined.AddCircleOutline, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Add") }
                 }
             }
             items(products, key = { it.id }) { product ->
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.AccountBalance, contentDescription = null, tint = Forest, modifier = Modifier.size(20.dp))
                             Text(product.productName, fontWeight = FontWeight.Bold)
                             Text("${product.productCode} · ${product.productType.replace('_', ' ')} · ${product.interestRate}% p.a.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
@@ -374,13 +396,14 @@ private fun ControlDesk(viewModel: AppViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle("Branches", "${branches.size} records")
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = { addBranch = true }) { Text("Add") }
+                    HelaActionButton(onClick = { addBranch = true }) { Icon(Icons.Outlined.AddCircleOutline, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Add") }
                 }
             }
             items(branches, key = { it.id }) { branch ->
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Business, contentDescription = null, tint = Forest, modifier = Modifier.size(20.dp))
                             Text(branch.name, fontWeight = FontWeight.Bold)
                             Text("${branch.code} · ${branch.county ?: "County not set"} · ${branch.location ?: "Location not set"}", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
@@ -410,7 +433,7 @@ private fun StaffProfile(user: User, viewModel: AppViewModel) {
                 }
             }
         }
-        item { OutlinedButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
+        item { HelaSecondaryButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
     }
 }
 
@@ -494,7 +517,7 @@ private fun StaffLoanDialog(
     FormDialog("Create loan application", onDismiss, content = {
         HelaField(query, { query = it; memberId = null }, "Find approved member")
         matches.forEach { member ->
-            TextButton(onClick = { memberId = member.id; query = "${member.firstName} ${member.lastName} · ${member.memberNo}" }, modifier = Modifier.fillMaxWidth()) {
+            HelaTextAction(onClick = { memberId = member.id; query = "${member.firstName} ${member.lastName} · ${member.memberNo}" }, modifier = Modifier.fillMaxWidth()) {
                 Text("${member.firstName} ${member.lastName} · ${member.memberNo}", modifier = Modifier.fillMaxWidth())
             }
         }
@@ -550,10 +573,10 @@ private fun TransferEntryDialog(
     FormDialog("Transfer funds", onDismiss, content = {
         Text("Choose the receiving member and account. Branch and balance checks are performed by the SACCO.", color = Muted, style = MaterialTheme.typography.bodySmall)
         HelaField(query, { query = it; recipientId = null; destinationId = null }, "Find receiving member")
-        TextButton(onClick = { viewModel.searchMembers(query) }) { Text("Search members") }
+        HelaTextAction(onClick = { viewModel.searchMembers(query) }) { Text("Search members") }
         if (recipientId == null) {
             members.filter { "${it.firstName} ${it.lastName} ${it.memberNo}".contains(query, true) }.take(4).forEach { member ->
-                TextButton(onClick = { recipientId = member.id; destinationId = null; viewModel.loadAccounts(member.id) }, modifier = Modifier.fillMaxWidth()) {
+                HelaTextAction(onClick = { recipientId = member.id; destinationId = null; viewModel.loadAccounts(member.id) }, modifier = Modifier.fillMaxWidth()) {
                     Text("${member.firstName} ${member.lastName} · ${member.memberNo}", modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -719,8 +742,8 @@ private fun FormDialog(
                 content = content,
             )
         },
-        confirmButton = { TextButton(onClick = submit) { Text("Continue") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { HelaTextAction(onClick = submit) { Text("Continue") } },
+        dismissButton = { HelaTextAction(onClick = onDismiss) { Text("Cancel") } },
         shape = RoundedCornerShape(24.dp),
     )
 }
@@ -751,10 +774,23 @@ private fun AccountRow(account: Account) {
 
 @Composable
 private fun SummaryTile(title: String, value: String, modifier: Modifier, note: String) {
+    val icon = when (title) {
+        "Members" -> Icons.Outlined.Groups
+        "KYC queue" -> Icons.Outlined.FactCheck
+        "Loans" -> Icons.Outlined.AccountBalance
+        else -> Icons.Outlined.Assignment
+    }
     GlassPanel(modifier) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Muted, style = MaterialTheme.typography.labelMedium)
-            Text(value, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Forest)
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = Mint.copy(alpha = .78f)) {
+                    Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = Forest, modifier = Modifier.size(19.dp))
+                    }
+                }
+                Text(title, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            }
+            Text(value, fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Forest)
             Text(note, color = Muted, style = MaterialTheme.typography.labelSmall)
         }
     }

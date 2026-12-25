@@ -1,6 +1,16 @@
 package com.helasacco.mobile.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,12 +21,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.CreditScore
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PointOfSale
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -97,7 +124,7 @@ private fun AuthScreen(viewModel: AppViewModel, busy: Boolean, error: String?) {
                         HelaField(identifier, { identifier = it }, "Phone or username")
                         HelaField(password, { password = it }, "Password", password = true)
                     }
-                    Button(
+                    HelaActionButton(
                         onClick = {
                             if (register) viewModel.register(first, last, phone, idNumber, email, password)
                             else viewModel.login(identifier, password)
@@ -109,7 +136,7 @@ private fun AuthScreen(viewModel: AppViewModel, busy: Boolean, error: String?) {
                         if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(if (register) "Create membership" else "Sign in", fontWeight = FontWeight.SemiBold)
                     }
-                    TextButton(onClick = { register = !register; password = ""; viewModel.clearError() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    HelaTextAction(onClick = { register = !register; password = ""; viewModel.clearError() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text(if (register) "Already registered? Sign in" else "New to HELA? Join now")
                     }
                     error?.let { InlineError(it) }
@@ -135,7 +162,7 @@ private fun PasswordChangeScreen(viewModel: AppViewModel, busy: Boolean, error: 
                 HelaField(old, { old = it }, "Current password", password = true)
                 HelaField(new, { new = it }, "New password (12+ characters)", password = true)
                 HelaField(confirm, { confirm = it }, "Confirm new password", password = true)
-                Button(
+                HelaActionButton(
                     onClick = { viewModel.changePassword(old, new) },
                     enabled = !busy && old.isNotBlank() && new.length >= 12 && new == confirm && new != old,
                     modifier = Modifier.fillMaxWidth(),
@@ -186,27 +213,52 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(shape = RoundedCornerShape(12.dp), color = Mint) {
-                        Box(Modifier.size(40.dp), Alignment.Center) { Text("H", color = Forest, fontSize = 22.sp, fontWeight = FontWeight.Black) }
+                    Surface(shape = RoundedCornerShape(14.dp), color = Mint, border = BorderStroke(1.dp, Color.White.copy(alpha = .9f))) {
+                        Box(Modifier.size(42.dp), Alignment.Center) { Icon(Icons.Outlined.AccountBalance, contentDescription = "HELA", tint = Forest, modifier = Modifier.size(23.dp)) }
                     }
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(tabs.getOrNull(selected)?.title ?: "HELA", fontWeight = FontWeight.Bold)
                         Text(user.fullName, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    TextButton(onClick = viewModel::refresh) { Text("Refresh") }
+                    HelaTextAction(onClick = viewModel::refresh) { Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("Refresh") }
                 }
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White.copy(alpha = .94f), tonalElevation = 10.dp) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                shape = RoundedCornerShape(25.dp),
+                color = Color.White.copy(alpha = .86f),
+                shadowElevation = 12.dp,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = .95f)),
+            ) {
+            NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
                 tabs.forEachIndexed { index, tab ->
                     NavigationBarItem(
                         selected = selected == index,
                         onClick = { selected = index },
-                        icon = { Text(tab.title.take(1), fontWeight = FontWeight.Bold) },
+                        icon = {
+                            val icon = when (tab.key) {
+                                "home", "overview" -> Icons.Outlined.Home
+                                "activity" -> Icons.Outlined.ReceiptLong
+                                "members" -> Icons.Outlined.Groups
+                                "member_loans", "staff_loans" -> Icons.Outlined.AccountBalance
+                                "wealth" -> Icons.Outlined.Savings
+                                "teller" -> Icons.Outlined.PointOfSale
+                                "control" -> Icons.Outlined.Tune
+                                else -> Icons.Outlined.Person
+                            }
+                            val scale by androidx.compose.animation.core.animateFloatAsState(
+                                targetValue = if (selected == index) 1.12f else 1f,
+                                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 420f),
+                                label = "nav-icon-scale",
+                            )
+                            Icon(icon, contentDescription = tab.title, modifier = Modifier.scale(scale))
+                        },
                         label = { Text(tab.title, maxLines = 1) },
                     )
                 }
+            }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -219,13 +271,22 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
             FloatingOrbs(subtle = true)
             Column(Modifier.fillMaxSize()) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                when (tabs.getOrNull(selected)?.key) {
-                    "home" -> dashboard?.let { MemberHome(it, viewModel) { selected = tabs.indexOfFirst { item -> item.key == "member_loans" } } } ?: LoadingPanel()
-                    "activity" -> statement?.let { MemberStatement(it.transactions) } ?: LoadingPanel()
-                    "member_loans" -> memberLoans?.let { MemberLoans(it.loans, viewModel) } ?: LoadingPanel()
-                    "wealth" -> MemberWealth(viewModel)
-                    "profile" -> if (user.role == "member") MemberProfile(user, dashboard, viewModel) else StaffScreens(viewModel, user, "profile")
-                    else -> StaffScreens(viewModel, user, tabs.getOrNull(selected)?.key ?: "overview")
+                AnimatedContent(
+                    targetState = tabs.getOrNull(selected)?.key ?: "overview",
+                    transitionSpec = {
+                        (fadeIn(tween(190)) + slideInHorizontally(tween(190)) { it / 14 }) togetherWith
+                            (fadeOut(tween(130)) + slideOutHorizontally(tween(130)) { -it / 14 })
+                    },
+                    label = "hela-screen-transition",
+                ) { destination ->
+                    when (destination) {
+                        "home" -> dashboard?.let { MemberHome(it, viewModel) { selected = tabs.indexOfFirst { item -> item.key == "member_loans" } } } ?: LoadingPanel()
+                        "activity" -> statement?.let { MemberStatement(it.transactions) } ?: LoadingPanel()
+                        "member_loans" -> memberLoans?.let { MemberLoans(it.loans, viewModel) } ?: LoadingPanel()
+                        "wealth" -> MemberWealth(viewModel)
+                        "profile" -> if (user.role == "member") MemberProfile(user, dashboard, viewModel) else StaffScreens(viewModel, user, "profile")
+                        else -> StaffScreens(viewModel, user, destination)
+                    }
                 }
             }
         }
@@ -247,8 +308,8 @@ private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans:
         item { BalanceCard(dashboard.balance, dashboard.accountNo ?: "No active savings account") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalButton(onClick = { showDeposit = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("M-Pesa deposit") }
-                OutlinedButton(onClick = openLoans, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("Loan services") }
+                HelaSecondaryButton(onClick = { showDeposit = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("M-Pesa deposit") }
+                HelaSecondaryButton(onClick = openLoans, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Icon(Icons.Outlined.CreditScore, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Loan services") }
             }
         }
         if (dashboard.kycStatus != "verified") {
@@ -286,7 +347,7 @@ private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans:
                             Text("M-Pesa request", fontWeight = FontWeight.SemiBold)
                             Text(paymentStatus?.get("status")?.toString() ?: "Awaiting confirmation", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
-                        TextButton(onClick = viewModel::checkPayment) { Text("Check status") }
+                        HelaTextAction(onClick = viewModel::checkPayment) { Text("Check status") }
                     }
                 }
             }
@@ -348,7 +409,7 @@ private fun MemberLoans(loans: List<LoanSummary>, viewModel: AppViewModel) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { PageTitle("Loans", "Apply, track repayment progress and review your schedule.") }
         item {
-            Button(onClick = { viewModel.loadLoanProducts(); showApply = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(15.dp)) { Text("Start an application") }
+            HelaActionButton(onClick = { viewModel.loadLoanProducts(); showApply = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(15.dp)) { Icon(Icons.Outlined.CreditScore, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Start an application") }
         }
         if (loans.isEmpty()) item { EmptyPanel("No loans", "When you apply, your loan status will show here.") }
         items(loans, key = { it.id }) { loan ->
@@ -370,7 +431,7 @@ private fun MemberLoans(loans: List<LoanSummary>, viewModel: AppViewModel) {
                         }
                     }
                     if (loan.status in setOf("active", "overdue", "approved")) {
-                        TextButton(onClick = { selected = loan; viewModel.loadMemberSchedule(loan.id) }) { Text("View repayment schedule") }
+                        HelaTextAction(onClick = { selected = loan; viewModel.loadMemberSchedule(loan.id) }) { Icon(Icons.Outlined.ReceiptLong, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("View repayment schedule") }
                     }
                 }
             }
@@ -404,7 +465,7 @@ private fun MemberLoans(loans: List<LoanSummary>, viewModel: AppViewModel) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { selected = null }) { Text("Done") } },
+            confirmButton = { HelaTextAction(onClick = { selected = null }) { Text("Done") } },
         )
     }
 }
@@ -441,7 +502,7 @@ private fun LoanApplyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            HelaTextAction(onClick = {
                 val value = amount.toBigDecimalOrNull()
                 val term = months.toIntOrNull()
                 val product = products.firstOrNull { it.id == selected }
@@ -450,7 +511,7 @@ private fun LoanApplyDialog(
                 ) onSubmit(value, term, purpose.trim(), product.id)
             }) { Text("Submit") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { HelaTextAction(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
@@ -498,7 +559,7 @@ private fun MemberProfile(user: User, dashboard: Dashboard?, viewModel: AppViewM
                 }
             }
         }
-        item { OutlinedButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Sign out") } }
+        item { HelaSecondaryButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Sign out") } }
     }
 }
 
@@ -523,24 +584,58 @@ private fun AmountDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            HelaTextAction(onClick = {
                 amount.toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO && it.scale() <= 2 }?.let { onSubmit(it, phone) }
             }) { Text("Continue") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { HelaTextAction(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
 @Composable
+internal fun HelaActionButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape = RoundedCornerShape(16.dp), content: @Composable RowScope.() -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .965f else 1f, androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f), label = "hela-button-press")
+    Button(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = shape, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), content = content)
+}
+
+@Composable
+internal fun HelaSecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape = RoundedCornerShape(16.dp), content: @Composable RowScope.() -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .965f else 1f, androidx.compose.animation.core.spring(dampingRatio = .58f, stiffness = 520f), label = "hela-secondary-press")
+    OutlinedButton(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, shape = shape, border = BorderStroke(1.dp, Forest.copy(alpha = .30f)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp), content = content)
+}
+
+@Composable
+internal fun HelaTextAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) .94f else 1f, androidx.compose.animation.core.spring(dampingRatio = .55f, stiffness = 560f), label = "hela-text-press")
+    TextButton(onClick = onClick, modifier = modifier.scale(scale), enabled = enabled, interactionSource = interaction, content = content)
+}
+
+@Composable
 internal fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(23.dp),
-        color = Color.White.copy(alpha = .79f),
-        tonalElevation = 2.dp,
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = .92f)),
-    ) { Column(content = content) }
+        modifier = modifier.animateContentSize(),
+        shape = shape,
+        color = Color.White.copy(alpha = .70f),
+        tonalElevation = 1.dp,
+        shadowElevation = 7.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = .94f)),
+    ) {
+        Column(
+            Modifier.background(
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = .38f), Color(0xFFE8F7F0).copy(alpha = .34f), Color.White.copy(alpha = .16f)),
+                ),
+            ),
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -561,7 +656,8 @@ internal fun HelaField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         singleLine = singleLine,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(17.dp),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Forest.copy(alpha = .75f), unfocusedBorderColor = Forest.copy(alpha = .20f), focusedContainerColor = Color.White.copy(alpha = .50f), unfocusedContainerColor = Color.White.copy(alpha = .35f)),
     )
 }
 
@@ -576,8 +672,8 @@ internal fun FloatingOrbs(subtle: Boolean = false) {
 
 @Composable
 internal fun PageTitle(title: String, subtitle: String) {
-    Column(Modifier.padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Column(Modifier.padding(bottom = 5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFF123D31))
         Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -607,7 +703,8 @@ internal fun StatusTag(status: String) {
 @Composable
 internal fun EmptyPanel(title: String, subtitle: String) {
     GlassPanel(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Surface(shape = CircleShape, color = Mint.copy(alpha = .78f)) { Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Inbox, contentDescription = null, tint = Forest, modifier = Modifier.size(24.dp)) } }
             Text(title, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
         }
