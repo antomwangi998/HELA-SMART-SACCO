@@ -2,6 +2,7 @@ package com.helasacco.mobile.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -615,7 +616,7 @@ internal fun HelaActionButton(
 internal fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     Surface(
-        modifier = modifier,
+        modifier = modifier.animateContentSize(),
         shape = shape,
         color = Color.White.copy(alpha = .70f),
         tonalElevation = 1.dp,
