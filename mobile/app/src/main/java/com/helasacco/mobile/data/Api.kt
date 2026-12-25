@@ -322,5 +322,8 @@ interface HelaApi {
     @POST("api/products") suspend fun createProduct(@Body body: CreateProductRequest): Product
     @GET("api/branches") suspend fun branches(): List<Branch>
     @POST("api/branches") suspend fun createBranch(@Body body: CreateBranchRequest): Branch
+    @POST("api/accounts/{id}/{action}") suspend fun accountStatus(@Path("id") id: String, @Path("action") action: String, @Body body: Map<String, String>): Account
+    @POST("api/members/{id}/{action}") suspend fun memberStatus(@Path("id") id: String, @Path("action") action: String): Member
+    @POST("api/loans/process-overdue") suspend fun processOverdue(): Map<String, Any?>
     @GET("api/accounting/trial-balance") suspend fun trialBalance(): TrialBalance
 }

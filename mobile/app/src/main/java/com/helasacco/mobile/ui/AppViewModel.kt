@@ -349,6 +349,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         perform("Branch created", refreshAfter = true) { repository.api.createBranch(request) }
     }
 
+    fun setAccountOpen(account: Account, open: Boolean, reason: String) {
+        perform(if (open) "Account reactivated" else "Account closed", refreshAfter = true) {
+            repository.api.accountStatus(account.id, if (open) "reactivate" else "close", mapOf("reason" to reason.trim()))
+            _accounts.value = repository.api.memberAccounts(account.memberId)
+        }
+    }
+
+    fun setMemberActive(member: Member, active: Boolean) {
+        perform(if (active) "Member reactivated" else "Member deactivated", refreshAfter = true) {
+            repository.api.memberStatus(member.id, if (active) "reactivate" else "deactivate")
+        }
+    }
+
+    fun processOverdue() {
+        perform("Overdue loans processed", refreshAfter = true) { repository.api.processOverdue() }
+    }
+
     fun refreshAccounting() {
         perform { _trialBalance.value = repository.api.trialBalance() }
     }

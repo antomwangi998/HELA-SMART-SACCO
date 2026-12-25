@@ -37,6 +37,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import com.helasacco.mobile.data.*
 import java.math.BigDecimal
 
@@ -86,6 +88,9 @@ private fun StaffOverview(viewModel: AppViewModel) {
                 SummaryTile("Applications", waitingLoans.toString(), Modifier.weight(1f), "Awaiting review")
             }
         }
+        if (viewModel.canApproveLoan) item {
+            HelaSecondaryButton(onClick = viewModel::processOverdue, modifier = Modifier.fillMaxWidth()) { Text("Run overdue loan check") }
+        }
         item { Text("Recent member registrations", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         if (members.isEmpty()) item { EmptyPanel("No registrations yet", "Register a member from the Members tab.") }
         items(members.take(5), key = { it.id }) { MemberCard(it) }
@@ -133,6 +138,17 @@ private fun MemberDesk(viewModel: AppViewModel) {
                             HelaActionButton(onClick = { viewModel.reviewKyc(member.id, true) }) { Icon(Icons.Outlined.VerifiedUser, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Approve KYC") }
                             HelaSecondaryButton(onClick = { rejectTarget = member }) { Text("Return") }
                         }
+                        if (viewModel.canReviewKyc) {
+                            var confirm by remember { mutableStateOf(false) }
+                            val verb = if (member.isActive) "Deactivate" else "Reactivate"
+                            HelaTextAction(onClick = { confirm = true }) { Text(verb) }
+                            if (confirm) AlertDialog(
+                                onDismissRequest = { confirm = false },
+                                title = { Text("$verb ${member.firstName}?") },
+                                confirmButton = { TextButton(onClick = { confirm = false; viewModel.setMemberActive(member, !member.isActive) }) { Text(verb) } },
+                                dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+                            )
+                        }
                         if (viewModel.canUseTeller && member.kycStatus == "approved") {
                             HelaSecondaryButton(onClick = { openTarget = member }) { Text("Open account") }
                             HelaTextAction(onClick = { accountsFor = member; viewModel.loadAccounts(member.id) }) { Text("Accounts") }
@@ -141,7 +157,22 @@ private fun MemberDesk(viewModel: AppViewModel) {
                     if (accountsFor?.id == member.id) {
                         HorizontalDivider()
                         if (accounts.isEmpty()) Text("No accounts are available.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        accounts.forEach { AccountRow(it) }
+                        var target by remember { mutableStateOf<Account?>(null) }
+                        accounts.forEach { account ->
+                            AccountRow(account)
+                            HelaTextAction(onClick = { target = account }) { Text(if (account.status == "closed") "Reactivate account" else "Close account") }
+                        }
+                        target?.let { account ->
+                            val reopen = account.status == "closed"
+                            var reason by remember { mutableStateOf("") }
+                            AlertDialog(
+                                onDismissRequest = { target = null },
+                                title = { Text("${if (reopen) "Reactivate" else "Close"} ${account.accountNo}?") },
+                                text = { HelaField(reason, { reason = it.take(240) }, "Reason (8+ characters)") },
+                                confirmButton = { TextButton(enabled = reason.trim().length >= 8, onClick = { viewModel.setAccountOpen(account, reopen, reason); target = null }) { Text("Confirm") } },
+                                dismissButton = { TextButton(onClick = { target = null }) { Text("Cancel") } },
+                            )
+                        }
                     }
                 }
             }
@@ -781,17 +812,14 @@ private fun SummaryTile(title: String, value: String, modifier: Modifier, note: 
         "Loans" -> Icons.Outlined.AccountBalance
         else -> Icons.Outlined.Assignment
     }
+    val colors = when (title) { "Members" -> Sky; "KYC queue" -> Sun; "Loans" -> Lime; else -> Grape }
     GlassPanel(modifier) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(colors.map { it.copy(alpha = .28f) })).padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Surface(shape = RoundedCornerShape(12.dp), color = Color.White.copy(.14f)) {
-                    Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = Leaf, modifier = Modifier.size(19.dp))
-                    }
-                }
+                GlossIcon(icon, colors, 34)
                 Text(title, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
-            Text(value, fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Leaf)
+            Text(value, fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text(note, color = Muted, style = MaterialTheme.typography.labelSmall)
         }
     }
