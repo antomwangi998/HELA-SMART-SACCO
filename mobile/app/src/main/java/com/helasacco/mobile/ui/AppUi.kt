@@ -23,6 +23,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.CreditScore
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
@@ -209,14 +213,14 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(shape = RoundedCornerShape(12.dp), color = Mint) {
-                        Box(Modifier.size(40.dp), Alignment.Center) { Text("H", color = Forest, fontSize = 22.sp, fontWeight = FontWeight.Black) }
+                    Surface(shape = RoundedCornerShape(14.dp), color = Mint, border = BorderStroke(1.dp, Color.White.copy(alpha = .9f))) {
+                        Box(Modifier.size(42.dp), Alignment.Center) { Icon(Icons.Outlined.AccountBalance, contentDescription = "HELA", tint = Forest, modifier = Modifier.size(23.dp)) }
                     }
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(tabs.getOrNull(selected)?.title ?: "HELA", fontWeight = FontWeight.Bold)
                         Text(user.fullName, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    HelaTextAction(onClick = viewModel::refresh) { Text("Refresh") }
+                    HelaTextAction(onClick = viewModel::refresh) { Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("Refresh") }
                 }
             }
         },
@@ -305,7 +309,7 @@ private fun MemberHome(dashboard: Dashboard, viewModel: AppViewModel, openLoans:
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 HelaSecondaryButton(onClick = { showDeposit = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("M-Pesa deposit") }
-                HelaSecondaryButton(onClick = openLoans, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Text("Loan services") }
+                HelaSecondaryButton(onClick = openLoans, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) { Icon(Icons.Outlined.CreditScore, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Loan services") }
             }
         }
         if (dashboard.kycStatus != "verified") {
@@ -405,7 +409,7 @@ private fun MemberLoans(loans: List<LoanSummary>, viewModel: AppViewModel) {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { PageTitle("Loans", "Apply, track repayment progress and review your schedule.") }
         item {
-            HelaActionButton(onClick = { viewModel.loadLoanProducts(); showApply = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(15.dp)) { Text("Start an application") }
+            HelaActionButton(onClick = { viewModel.loadLoanProducts(); showApply = true }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(15.dp)) { Icon(Icons.Outlined.CreditScore, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Start an application") }
         }
         if (loans.isEmpty()) item { EmptyPanel("No loans", "When you apply, your loan status will show here.") }
         items(loans, key = { it.id }) { loan ->
@@ -427,7 +431,7 @@ private fun MemberLoans(loans: List<LoanSummary>, viewModel: AppViewModel) {
                         }
                     }
                     if (loan.status in setOf("active", "overdue", "approved")) {
-                        HelaTextAction(onClick = { selected = loan; viewModel.loadMemberSchedule(loan.id) }) { Text("View repayment schedule") }
+                        HelaTextAction(onClick = { selected = loan; viewModel.loadMemberSchedule(loan.id) }) { Icon(Icons.Outlined.ReceiptLong, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("View repayment schedule") }
                     }
                 }
             }
