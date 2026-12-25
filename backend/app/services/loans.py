@@ -287,3 +287,32 @@ def repay_loan(db, actor, loan_id: str, account_id: str, amount_minor: int, idem
     db.commit()
     db.refresh(tx)
     return tx
+
+
+def process_overdue_loans(db, actor) -> dict:
+    today = date.today()
+    installments = db.scalars(
+        select(LoanInstallment)
+        .where(LoanInstallment.due_date < today, LoanInstallment.status.in_(("pending", "partial")))
+        .with_for_update()
+    ).all()
+    marked_installments = 0
+    marked_loans = set()
+    for installment in installments:
+        paid = installment.principal_paid_minor + installment.interest_paid_minor
+        due = installment.principal_due_minor + installment.interest_due_minor
+        if paid < due:
+            installment.status = "overdue"
+            marked_installments += 1
+            marked_loans.add(installment.loan_id)
+    for loan_id in marked_loans:
+        loan = db.get(Loan, loan_id)
+        if loan and loan.status == "active":
+            loan.status = "overdue"
+    record_audit(db, actor.id, "loans.overdue_processed", "loan_batch", "batch", {
+        "processed_date": today.isoformat(),
+        "installment_count": marked_installments,
+        "loan_count": len(marked_loans),
+    })
+    db.commit()
+    return {"processed_date": today.isoformat(), "installments_marked_overdue": marked_installments, "loans_marked_overdue": len(marked_loans)}

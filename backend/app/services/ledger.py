@@ -152,3 +152,52 @@ def post_transfer(db, actor, source_id: str, destination_id: str, amount_minor: 
         raise
     db.refresh(debit)
     return debit
+
+
+def post_investment_redemption(db, actor, account_id: str, amount_minor: int, description: str | None, key: str):
+    existing = _existing(db, key)
+    if existing:
+        _assert_same_request(existing, account_id, amount_minor, "investment_redemption")
+        return existing
+    account = _account_for_update(db, account_id)
+    if account.account_type == "fixed_deposit":
+        if not account.maturity_date or date.today() < account.maturity_date:
+            raise HTTPException(status_code=409, detail="Fixed deposit funds are locked until maturity")
+    elif account.account_type != "shares":
+        raise HTTPException(status_code=409, detail="Investment redemption is only supported for shares and fixed deposits")
+    if amount_minor > account.available_balance_minor:
+        raise HTTPException(status_code=409, detail="Redemption amount exceeds the available investment balance")
+
+    account.balance_minor -= amount_minor
+    account.available_balance_minor -= amount_minor
+    tx = Transaction(
+        transaction_ref=f"HL{uuid4().hex[:16].upper()}",
+        account_id=account.id,
+        transaction_type="investment_redemption",
+        amount_minor=amount_minor,
+        currency=account.currency,
+        description=description or f"Redemption from {account.account_no}",
+        teller_id=actor.id,
+        branch_id=account.branch_id,
+        channel="branch",
+        idempotency_key=key,
+    )
+    db.add(tx)
+    db.flush()
+    control_code = "2100" if account.account_type == "shares" else "2000"
+    entry = post_journal(db, actor, "transaction", tx.id, f"Investment redemption for {account.account_no}", [
+        {"code": control_code, "debit_minor": amount_minor, "branch_id": account.branch_id, "member_account_id": account.id, "member_id": account.member_id, "memo": "Investment principal redeemed"},
+        {"code": "1000", "credit_minor": amount_minor, "branch_id": account.branch_id, "memo": "Cash paid to member"},
+    ])
+    tx.journal_entry_id = entry.id
+    record_audit(db, actor.id, "account.investment_redeemed", "account", account.id, {"amount_minor": amount_minor, "transaction_ref": tx.transaction_ref})
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        duplicate = _existing(db, key)
+        if duplicate:
+            return duplicate
+        raise
+    db.refresh(tx)
+    return tx

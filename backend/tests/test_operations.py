@@ -25,7 +25,7 @@ def test_core_routes_are_registered():
         "/api/branches", "/api/products", "/api/staff",
         "/api/accounting/chart", "/api/accounting/trial-balance", "/api/accounting/journals", "/api/accounting/reconciliation/member-balances",
         "/api/payments/mpesa/stk-push", "/api/payments/mpesa/callback",
-        "/api/auth/register", "/api/me", "/api/me/statement", "/api/me/loans", "/api/me/investments", "/api/me/loan-products", "/api/me/stk_deposit", "/api/me/loan_apply",
+        "/api/auth/register", "/api/audit", "/api/members/{member_id}", "/api/members/{member_id}/kyc/resubmit", "/api/members/{member_id}/reactivate", "/api/accounts/{account_id}/close", "/api/accounts/{account_id}/redeem", "/api/loans/process-overdue", "/api/branches/{branch_id}/reactivate", "/api/staff/{user_id}/reactivate", "/api/products/{product_id}/reactivate", "/api/me", "/api/me/statement", "/api/me/loans", "/api/me/investments", "/api/me/loan-products", "/api/me/stk_deposit", "/api/me/loan_apply",
     ]
     for path in expected:
         assert path in paths
@@ -285,3 +285,25 @@ def test_member_self_registration_phone_login_and_kyc_gate():
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+
+def test_process_overdue_loans_persists_status():
+    from datetime import date, timedelta
+    from app.models.loan import Loan
+    from app.models.loan_installment import LoanInstallment
+    from app.services.loans import process_overdue_loans
+
+    engine, db, actor, account, _ = _ledger_fixture()
+    loan = Loan(loan_no="LN-OVERDUE-1", member_id=account.member_id, principal_amount_minor=5000, approved_amount_minor=5000, interest_rate=12.0, interest_method="flat", term_months=1, status="active", outstanding_principal_minor=5000, outstanding_interest_minor=500)
+    db.add(loan)
+    db.flush()
+    installment = LoanInstallment(loan_id=loan.id, installment_no=1, due_date=date.today()-timedelta(days=1), principal_due_minor=5000, interest_due_minor=500)
+    db.add(installment)
+    db.commit()
+    result = process_overdue_loans(db, actor)
+    db.refresh(loan)
+    db.refresh(installment)
+    assert result["installments_marked_overdue"] == 1
+    assert loan.status == "overdue"
+    assert installment.status == "overdue"
+    engine.dispose()

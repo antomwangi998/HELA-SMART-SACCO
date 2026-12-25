@@ -17,6 +17,7 @@ from app.api.staff import router as staff_router
 from app.api.accounting import router as accounting_router
 from app.api.mpesa import router as mpesa_router
 from app.api.me import router as member_portal_router
+from app.api.audit import router as audit_router
 from app.core.config import settings
 from app.services.startup import initialize_database
 
@@ -54,6 +55,7 @@ app.include_router(staff_router, prefix="/api")
 app.include_router(accounting_router, prefix="/api")
 app.include_router(mpesa_router, prefix="/api")
 app.include_router(member_portal_router, prefix="/api")
+app.include_router(audit_router, prefix="/api")
 
 
 @app.get("/", tags=["system"])

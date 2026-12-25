@@ -131,3 +131,12 @@ Authentication uses PBKDF2-SHA256 password hashes and signed JWT access tokens. 
 - Database tables are not created automatically at API startup. The trusted administrator bootstrap creates the initial tables, including audit logs. Alembic migrations must be introduced and reviewed before production schema evolution.
 - The initial double-entry ledger, member/loan control-account reconciliation, verified M-Pesa STK collection flow and reason-required compensating reversals are in place. Formal accounting policy review, month-end/year-end closing, bank/M-Pesa settlement reconciliation, maker-checker cash controls, document-based KYC and member self-service onboarding are still required before real-money production use.
 - The public marketing website remains in `public-site/` and is not part of this API service.
+
+## Extended lifecycle operations
+
+- Members: update details, deactivate/reactivate, resubmit rejected KYC, and create portal access.
+- Accounts: close/reactivate accounts and redeem shares or matured fixed deposits.
+- Catalogue: update/reactivate branches, staff, and financial products.
+- Loans: process overdue installments and persist arrears status through `POST /api/loans/process-overdue`.
+- Audit: retrieve append-only audit events through `GET /api/audit` (administrator/auditor roles).
+- M-Pesa: STK initiation, callback verification, status lookup, duplicate receipt protection, and manual-review states remain available.

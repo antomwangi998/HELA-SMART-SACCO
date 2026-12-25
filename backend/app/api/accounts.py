@@ -12,9 +12,10 @@ from app.models.member import Member
 from app.models.product import Product
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.schemas.operations import AccountCreate, AccountOut
+from app.schemas.operations import AccountCreate, AccountOut, AccountStatusCommand, InvestmentOperation
 from app.services.audit import record_audit
 from app.services.accounting import post_journal
+from app.services.ledger import post_investment_redemption
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 STAFF = ("super_admin", "admin", "manager", "branch_manager", "senior_teller", "teller", "accountant")
@@ -101,3 +102,43 @@ def list_member_accounts(member_id: str, db: Session = Depends(get_db), actor: U
         raise HTTPException(status_code=404, detail="Member not found")
     assert_branch_access(actor, member.branch_id)
     return db.scalars(select(Account).where(Account.member_id == member_id).order_by(Account.created_at.desc())).all()
+
+
+@router.post("/{account_id}/close", response_model=AccountOut)
+def close_account(account_id: str, payload: AccountStatusCommand, db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
+    account = db.get(Account, account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    assert_branch_access(actor, account.branch_id)
+    if account.status == "closed":
+        return account
+    if account.balance_minor != 0 or account.available_balance_minor != 0:
+        raise HTTPException(status_code=409, detail="Account must have a zero balance before closure")
+    account.status = "closed"
+    record_audit(db, actor.id, "account.closed", "account", account.id, {"reason": payload.reason.strip()})
+    db.commit()
+    db.refresh(account)
+    return account
+
+
+@router.post("/{account_id}/reactivate", response_model=AccountOut)
+def reactivate_account(account_id: str, payload: AccountStatusCommand, db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
+    account = db.get(Account, account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    assert_branch_access(actor, account.branch_id)
+    account.status = "active"
+    record_audit(db, actor.id, "account.reactivated", "account", account.id, {"reason": payload.reason.strip()})
+    db.commit()
+    db.refresh(account)
+    return account
+
+
+@router.post("/{account_id}/redeem")
+def redeem_investment(account_id: str, payload: InvestmentOperation, db: Session = Depends(get_db), actor: User = Depends(require_roles(*STAFF))):
+    account = db.get(Account, account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    assert_branch_access(actor, account.branch_id)
+    tx = post_investment_redemption(db, actor, account.id, payload.amount_minor, payload.description, payload.idempotency_key)
+    return {"transaction_id": tx.id, "transaction_ref": tx.transaction_ref, "amount_minor": tx.amount_minor}

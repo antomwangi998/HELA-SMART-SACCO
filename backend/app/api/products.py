@@ -6,7 +6,7 @@ from app.api.dependencies import require_roles
 from app.database import get_db
 from app.models.product import Product
 from app.models.user import User
-from app.schemas.catalogue import ProductCreate, ProductOut
+from app.schemas.catalogue import ProductCreate, ProductOut, ProductUpdate
 from app.services.audit import record_audit
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -43,6 +43,38 @@ def deactivate_product(product_id: str, db: Session = Depends(get_db), actor: Us
         raise HTTPException(status_code=404, detail="Product not found")
     product.is_active = False
     record_audit(db, actor.id, "product.deactivated", "product", product.id)
+    db.commit()
+    db.refresh(product)
+    return product
+
+@router.patch("/{product_id}", response_model=ProductOut)
+def update_product(product_id: str, payload: ProductUpdate, db: Session = Depends(get_db), actor: User = Depends(require_roles(*ADMINS))):
+    product = db.get(Product, product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    updates = payload.model_dump(exclude_unset=True)
+    if product.product_type == "loan":
+        min_amount = updates.get("min_loan_amount_minor", product.min_loan_amount_minor)
+        max_amount = updates.get("max_loan_amount_minor", product.max_loan_amount_minor)
+        if min_amount > max_amount:
+            raise HTTPException(status_code=422, detail="Minimum loan amount cannot exceed maximum")
+        if updates.get("interest_method") not in (None, "flat", "reducing_balance"):
+            raise HTTPException(status_code=422, detail="Loan products must use flat or reducing_balance interest")
+    for field, value in updates.items():
+        setattr(product, field, value)
+    record_audit(db, actor.id, "product.updated", "product", product.id, updates)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+@router.post("/{product_id}/reactivate", response_model=ProductOut)
+def reactivate_product(product_id: str, db: Session = Depends(get_db), actor: User = Depends(require_roles(*ADMINS))):
+    product = db.get(Product, product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    product.is_active = True
+    record_audit(db, actor.id, "product.reactivated", "product", product.id)
     db.commit()
     db.refresh(product)
     return product
