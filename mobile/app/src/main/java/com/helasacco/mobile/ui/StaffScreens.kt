@@ -102,13 +102,13 @@ private fun MemberDesk(viewModel: AppViewModel) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                 HelaField(query, { query = it }, "Name, member no. or phone", singleLine = true, modifier = Modifier.weight(1f))
-                HelaActionHelaActionButton(onClick = { viewModel.searchMembers(query) }) { Icon(Icons.Outlined.Search, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Find") }
+                HelaActionButton(onClick = { viewModel.searchMembers(query) }) { Icon(Icons.Outlined.Search, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Find") }
             }
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (viewModel.canCreateMember) HelaActionHelaActionButton(onClick = { showCreate = true }) { Icon(Icons.Outlined.PersonAdd, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Register member") }
-                HelaSecondaryHelaActionButton(onClick = { viewModel.searchMembers(query, "pending") }) { Text("Pending KYC") }
+                if (viewModel.canCreateMember) HelaActionButton(onClick = { showCreate = true }) { Icon(Icons.Outlined.PersonAdd, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Register member") }
+                HelaSecondaryButton(onClick = { viewModel.searchMembers(query, "pending") }) { Text("Pending KYC") }
                 HelaTextAction(onClick = { viewModel.searchMembers(query) }) { Text("Clear") }
             }
         }
@@ -125,11 +125,11 @@ private fun MemberDesk(viewModel: AppViewModel) {
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (viewModel.canReviewKyc && member.kycStatus != "approved") {
-                            HelaActionHelaActionButton(onClick = { viewModel.reviewKyc(member.id, true) }) { Icon(Icons.Outlined.VerifiedUser, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Approve KYC") }
-                            HelaSecondaryHelaActionButton(onClick = { rejectTarget = member }) { Text("Return") }
+                            HelaActionButton(onClick = { viewModel.reviewKyc(member.id, true) }) { Icon(Icons.Outlined.VerifiedUser, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Approve KYC") }
+                            HelaSecondaryButton(onClick = { rejectTarget = member }) { Text("Return") }
                         }
                         if (viewModel.canUseTeller && member.kycStatus == "approved") {
-                            HelaSecondaryHelaActionButton(onClick = { openTarget = member }) { Text("Open account") }
+                            HelaSecondaryButton(onClick = { openTarget = member }) { Text("Open account") }
                             HelaTextAction(onClick = { accountsFor = member; viewModel.loadAccounts(member.id) }) { Text("Accounts") }
                         }
                     }
@@ -211,7 +211,7 @@ private fun TellerDesk(viewModel: AppViewModel) {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             HelaActionButton(onClick = { selectedAccount = account; transactionType = false }) { Icon(Icons.Outlined.ArrowDownward, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Deposit") }
-                            HelaSecondaryHelaActionButton(onClick = { selectedAccount = account; transactionType = true }) { Text("Withdraw") }
+                            HelaSecondaryButton(onClick = { selectedAccount = account; transactionType = true }) { Text("Withdraw") }
                             HelaTextAction(onClick = { selectedAccount = account; transferOpen = true }) { Icon(Icons.Outlined.SwapHoriz, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Transfer") }
                         }
                     }
@@ -268,13 +268,13 @@ private fun CreditDesk(viewModel: AppViewModel) {
                         HelaTextAction(onClick = { scheduleLoan = loan; viewModel.loadStaffSchedule(loan.id) }) { Icon(Icons.Outlined.Schedule, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Schedule") }
                         if (viewModel.canApproveLoan && loan.status == "pending") {
                             HelaActionButton(onClick = { approve = loan }) { Text("Approve") }
-                            HelaSecondaryHelaActionButton(onClick = { reject = loan }) { Text("Decline") }
+                            HelaSecondaryButton(onClick = { reject = loan }) { Text("Decline") }
                         }
                         if (viewModel.canUseTeller && loan.status == "approved") {
                             HelaActionButton(onClick = { disburse = loan; viewModel.loadAccounts(loan.memberId) }) { Text("Disburse") }
                         }
                         if (viewModel.canUseTeller && loan.status in setOf("active", "overdue")) {
-                            HelaSecondaryHelaActionButton(onClick = { repay = loan; viewModel.loadAccounts(loan.memberId) }) { Text("Record repayment") }
+                            HelaSecondaryButton(onClick = { repay = loan; viewModel.loadAccounts(loan.memberId) }) { Text("Record repayment") }
                         }
                     }
                 }
@@ -426,7 +426,7 @@ private fun StaffProfile(user: User, viewModel: AppViewModel) {
                 }
             }
         }
-        item { HelaSecondaryHelaActionButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
+        item { HelaSecondaryButton(onClick = viewModel::logout, modifier = Modifier.fillMaxWidth()) { Text("Sign out") } }
     }
 }
 
@@ -476,7 +476,7 @@ private fun OpenAccountDialog(
         }
         options.forEach { product ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioHelaActionButton(productId == product.id, { productId = product.id })
+                RadioButton(productId == product.id, { productId = product.id })
                 Column {
                     Text(product.productName)
                     Text("Opening minimum ${moneyMinor(product.minOpeningBalanceMinor)}", color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -516,7 +516,7 @@ private fun StaffLoanDialog(
         }
         products.forEach { product ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioHelaActionButton(productId == product.id, { productId = product.id })
+                RadioButton(productId == product.id, { productId = product.id })
                 Text("${product.productName} · ${product.interestRate}%")
             }
         }
@@ -577,7 +577,7 @@ private fun TransferEntryDialog(
             Text("Select destination account", fontWeight = FontWeight.SemiBold)
             accounts.filter { it.status == "active" && it.accountType == "savings" }.forEach { account ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioHelaActionButton(destinationId == account.id, { destinationId = account.id })
+                    RadioButton(destinationId == account.id, { destinationId = account.id })
                     Text("${account.accountNo} · ${account.accountType}")
                 }
             }
@@ -597,7 +597,7 @@ private fun AccountPickerDialog(title: String, accounts: List<Account>, onDismis
         if (accounts.isEmpty()) Text("No eligible member accounts have loaded.", color = Muted)
         accounts.filter { it.status == "active" && it.accountType == "savings" }.forEach { account ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioHelaActionButton(selected == account.id, { selected = account.id })
+                RadioButton(selected == account.id, { selected = account.id })
                 Text("${account.accountNo} · ${account.accountType} · ${moneyMinor(account.availableBalanceMinor)} available")
             }
         }
@@ -617,7 +617,7 @@ private fun RepaymentEntryDialog(
         Text("Outstanding ${moneyMinor(loan.outstandingPrincipalMinor + loan.outstandingInterestMinor)}", color = Muted)
         accounts.filter { it.status == "active" }.forEach { account ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioHelaActionButton(selected == account.id, { selected = account.id })
+                RadioButton(selected == account.id, { selected = account.id })
                 Text("${account.accountNo} · available ${moneyMinor(account.availableBalanceMinor)}")
             }
         }
