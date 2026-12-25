@@ -1,6 +1,13 @@
 package com.helasacco.mobile.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
@@ -212,7 +219,14 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White.copy(alpha = .94f), tonalElevation = 10.dp) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                shape = RoundedCornerShape(25.dp),
+                color = Color.White.copy(alpha = .86f),
+                shadowElevation = 12.dp,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = .95f)),
+            ) {
+            NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
                 tabs.forEachIndexed { index, tab ->
                     NavigationBarItem(
                         selected = selected == index,
@@ -239,6 +253,7 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
                     )
                 }
             }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -250,13 +265,22 @@ private fun MainShell(viewModel: AppViewModel, user: User) {
             FloatingOrbs(subtle = true)
             Column(Modifier.fillMaxSize()) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                when (tabs.getOrNull(selected)?.key) {
-                    "home" -> dashboard?.let { MemberHome(it, viewModel) { selected = tabs.indexOfFirst { item -> item.key == "member_loans" } } } ?: LoadingPanel()
-                    "activity" -> statement?.let { MemberStatement(it.transactions) } ?: LoadingPanel()
-                    "member_loans" -> memberLoans?.let { MemberLoans(it.loans, viewModel) } ?: LoadingPanel()
-                    "wealth" -> MemberWealth(viewModel)
-                    "profile" -> if (user.role == "member") MemberProfile(user, dashboard, viewModel) else StaffScreens(viewModel, user, "profile")
-                    else -> StaffScreens(viewModel, user, tabs.getOrNull(selected)?.key ?: "overview")
+                AnimatedContent(
+                    targetState = tabs.getOrNull(selected)?.key ?: "overview",
+                    transitionSpec = {
+                        (fadeIn(tween(190)) + slideInHorizontally(tween(190)) { it / 14 }) togetherWith
+                            (fadeOut(tween(130)) + slideOutHorizontally(tween(130)) { -it / 14 })
+                    },
+                    label = "hela-screen-transition",
+                ) { destination ->
+                    when (destination) {
+                        "home" -> dashboard?.let { MemberHome(it, viewModel) { selected = tabs.indexOfFirst { item -> item.key == "member_loans" } } } ?: LoadingPanel()
+                        "activity" -> statement?.let { MemberStatement(it.transactions) } ?: LoadingPanel()
+                        "member_loans" -> memberLoans?.let { MemberLoans(it.loans, viewModel) } ?: LoadingPanel()
+                        "wealth" -> MemberWealth(viewModel)
+                        "profile" -> if (user.role == "member") MemberProfile(user, dashboard, viewModel) else StaffScreens(viewModel, user, "profile")
+                        else -> StaffScreens(viewModel, user, destination)
+                    }
                 }
             }
         }
